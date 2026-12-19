@@ -4,6 +4,24 @@ All notable changes to the FPS Meter project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v4.1] - 2026-12-19
+
+### Added
+- Added a Quick Setup wizard screen and unrestricted background usage permission request so you can configure all required and optional permissions in one place.
+- Added Metric Labels toggles (a global switch plus individual FPS, MS, CPU, GPU, SOC, BAT, RAM, and SWP chips) to hide metric labels on both the Pill and RTSS overlays ([#92](https://github.com/rdevz-ph/FPS-Meter-Android/issues/92)).
+- Added a collapsible Chart Settings section on the Meter tab and in Game Analytics to choose which metrics are recorded and which metrics are shown on the chart ([#72](https://github.com/rdevz-ph/FPS-Meter-Android/issues/72)).
+- Added Power (W), CPU Load (%), and GPU Load (%) time-series recording, chart curves, tooltip readouts, and CSV export columns ([#72](https://github.com/rdevz-ph/FPS-Meter-Android/issues/72)).
+- Added long-press multi-session selection in Game Analytics so you can combine and inspect multiple recorded sessions together ([#72](https://github.com/rdevz-ph/FPS-Meter-Android/issues/72)).
+
+### Fixed
+- Fixed double-tapping the overlay stats stopping after hiding the floating bubble from the bubble menu and reopening the overlay from the notification ([#70](https://github.com/rdevz-ph/FPS-Meter-Android/issues/70)).
+- Fixed the Game Analytics graph touch scrubber so dragging maps accurately to the chart position, and sorted combined sessions chronologically from oldest to newest ([#72](https://github.com/rdevz-ph/FPS-Meter-Android/issues/72)).
+- Fixed foreground service timeout crashes (`ForegroundServiceDidNotStartInTimeException`) by starting the foreground notification immediately and using `startService` for live setting updates ([#77](https://github.com/rdevz-ph/FPS-Meter-Android/issues/77), [#93](https://github.com/rdevz-ph/FPS-Meter-Android/issues/93), [#94](https://github.com/rdevz-ph/FPS-Meter-Android/issues/94)).
+- Fixed Shizuku `BinderProxyMapSizeException` crashes during long sessions by reusing a single persistent Shizuku shell process ([#95](https://github.com/rdevz-ph/FPS-Meter-Android/issues/95)).
+- Fixed `ActivityNotFoundException` crashes when opening external website links on devices without a default browser ([#91](https://github.com/rdevz-ph/FPS-Meter-Android/issues/91)).
+
+---
+
 ## [v4.0] - 2026-11-24
 
 ### Added
@@ -405,6 +423,7 @@ Requested in [#47](https://github.com/rdevz-ph/FPS-Meter-Android/issues/47).
 
 ---
 
+[v4.1]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.1
 [v4.0]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.0
 [v3.9]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v3.9
 [v3.8]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v3.8

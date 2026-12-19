@@ -1,5 +1,13 @@
 // External changelogs data source (preserves index.html cleanliness and file:// offline support)
-window.CHANGELOGS_TEXT = `## Version 4.0 | Latest Release | November 24, 2026
+window.CHANGELOGS_TEXT = `## Version 4.1 | Latest Release | December 19, 2026
+- Added a Quick Setup wizard screen and unrestricted background usage permission request to configure all required and optional permissions in one place.
+- Added Metric Labels toggles (global switch plus individual FPS, MS, CPU, GPU, SOC, BAT, RAM, and SWP chips) to hide labels on Pill and RTSS overlays (#92).
+- Added a collapsible Chart Settings section to toggle recorded and graphed metrics, plus Power (W) and CPU/GPU Load (%) recording, chart curves, CSV export, and long-press multi-session selection (#72).
+- Fixed the Game Analytics graph touch scrubber and sorted combined sessions chronologically from oldest to newest (#72).
+- Fixed double-tapping overlay stats stopping after hiding the floating bubble from the bubble menu and reopening from the notification (#70).
+- Fixed foreground service timeout crashes (#77, #93, #94), Shizuku BinderProxy leak crashes during long sessions (#95), and browser ActivityNotFoundException crashes (#91).
+
+## Version 4.0 | November 24, 2026
 - Added fixes for GPU load showing --% on Qualcomm Adreno devices in Root and Shizuku modes by reading KGSL busy percentage through privileged shell (#69).
 - Added direct and privileged sysfs GPU load reading for MediaTek GED devices, falling back to dumpsys gpu only when sysfs is unavailable.
 - Added fixes for inaccurate RAM readings showing 100% available and 0 GB used on custom ROMs and virtual memory setups by reading kernel memory info and preventing available memory from exceeding total memory (#69).

@@ -1,19 +1,14 @@
-# FPS Meter Android v4.0
+# FPS Meter Android v4.1
 
 ### What's Changed
-- Added fixes for GPU load showing `--%` on Qualcomm Adreno devices in Root and Shizuku modes by reading KGSL busy percentage through privileged shell ([#69](https://github.com/rdevz-ph/FPS-Meter-Android/issues/69)).
-- Added direct and privileged sysfs GPU load reading for MediaTek GED devices, falling back to dumpsys gpu only when sysfs is unavailable.
-- Added fixes for inaccurate RAM readings showing 100% available and 0 GB used on custom ROMs and virtual memory setups by reading kernel memory info and preventing available memory from exceeding total memory ([#69](https://github.com/rdevz-ph/FPS-Meter-Android/issues/69)).
-- Updated Device Diagnostics to detect and show direct sysfs GPU load readings for both MediaTek GED and Qualcomm KGSL hardware.
-
-### Release Highlights
-
-| CPU & GPU Load Toggles | Live Overlay Telemetry |
-| :---: | :---: |
-| ![CPU & GPU Load Toggles](https://raw.githubusercontent.com/rdevz-ph/FPS-Meter-Android/main/screenshots/3.9/3.9_cpu_gpu_load_toggles.jpg) | ![Live Overlay Telemetry](https://raw.githubusercontent.com/rdevz-ph/FPS-Meter-Android/main/screenshots/3.9/3.9_rtss_overlay_sample.jpg) |
-
-> [!NOTE]
-> CPU and GPU load monitoring was tested on MediaTek (MTK) SoC devices only (developer's current device). If your device is not reading CPU or GPU load, open a new issue on GitHub with your device diagnostics (`Settings` > `Device Diagnostics` > `Report on GitHub`) and clearly state your issue so the automated bot does not flag it as spam.
+- Added a Quick Setup wizard screen and unrestricted background usage permission request so you can configure all required and optional permissions in one place.
+- Added Metric Labels toggles (a global switch plus individual FPS, MS, CPU, GPU, SOC, BAT, RAM, and SWP chips) to hide metric labels on both the Pill and RTSS overlays ([#92](https://github.com/rdevz-ph/FPS-Meter-Android/issues/92)).
+- Added a collapsible Chart Settings section on the Meter tab and in Game Analytics to choose which metrics are recorded and shown on the chart, along with Power (W), CPU Load (%), and GPU Load (%) logging, chart curves, CSV export, and long-press multi-session selection ([#72](https://github.com/rdevz-ph/FPS-Meter-Android/issues/72)).
+- Fixed the Game Analytics graph touch scrubber and sorted combined sessions chronologically from oldest to newest ([#72](https://github.com/rdevz-ph/FPS-Meter-Android/issues/72)).
+- Fixed double-tapping the overlay stats stopping after hiding the floating bubble from the bubble menu and reopening the overlay from the notification ([#70](https://github.com/rdevz-ph/FPS-Meter-Android/issues/70)).
+- Fixed foreground service timeout crashes (`ForegroundServiceDidNotStartInTimeException`) when updating live overlay settings or starting from background triggers ([#77](https://github.com/rdevz-ph/FPS-Meter-Android/issues/77), [#93](https://github.com/rdevz-ph/FPS-Meter-Android/issues/93), [#94](https://github.com/rdevz-ph/FPS-Meter-Android/issues/94)).
+- Fixed Shizuku `BinderProxyMapSizeException` crashes during long sessions by reusing a single persistent Shizuku shell process ([#95](https://github.com/rdevz-ph/FPS-Meter-Android/issues/95)).
+- Fixed `ActivityNotFoundException` crashes when opening external links on devices without a default browser ([#91](https://github.com/rdevz-ph/FPS-Meter-Android/issues/91)).
 
 For the complete release history, see [CHANGELOG.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/CHANGELOG.md). For known Android system behaviors and limitations, see [KNOWN_ISSUES_AND_LIMITATIONS.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/KNOWN_ISSUES_AND_LIMITATIONS.md).
 

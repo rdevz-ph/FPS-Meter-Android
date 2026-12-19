@@ -1,0 +1,5 @@
+- Added a Quick Setup wizard and unrestricted background usage permission request.
+- Added per-metric label toggles to hide FPS and other labels in Pill and RTSS overlays.
+- Added collapsible Chart Settings to toggle recorded and graphed metrics, plus Power (W), CPU/GPU load logging, multi-session selection, and graph scrubber fixes.
+- Fixed double-tap after hiding the floating bubble from the menu.
+- Fixed foreground service timeout, Shizuku BinderProxy leak, and external link crashes.
