@@ -424,4 +424,40 @@
     <string name="session_count_label">%d sessions</string>
     <string name="last_played_label">Last played: %s</string>
     <string name="smoothness_score_label">&gt;=45FPS</string>
+
+    <!-- Quick Setup Wizard -->
+    <string name="quick_setup_title">Quick Setup</string>
+    <string name="quick_setup_subtitle">Grant the required permissions so FPS Meter runs smoothly</string>
+    <string name="quick_setup_menu_item">Quick Setup</string>
+    <string name="quick_setup_settings_desc">Review and grant required permissions for overlay and background reliability</string>
+    <string name="quick_setup_progress">%1$d of %2$d core permissions granted</string>
+    <string name="quick_setup_all_ready">All core permissions are granted. You are ready to go.</string>
+    <string name="quick_setup_missing_hint">Complete the required permissions below to prevent interruptions.</string>
+    <string name="quick_setup_section_core">Core Permissions</string>
+    <string name="quick_setup_section_optional">Optional Features</string>
+    <string name="quick_setup_badge_required">Required</string>
+    <string name="quick_setup_badge_optional">Optional</string>
+    <string name="quick_setup_badge_granted">Granted</string>
+    <string name="quick_setup_overlay_title">Display Over Other Apps</string>
+    <string name="quick_setup_overlay_desc">Allows FPS Meter to draw the real-time stats overlay on top of games and apps.</string>
+    <string name="quick_setup_battery_title">Unrestricted Background Usage</string>
+    <string name="quick_setup_battery_desc">Prevents Android from pausing or killing the overlay service and floating bubble in the background.</string>
+    <string name="quick_setup_battery_action">Set Unrestricted</string>
+    <string name="quick_setup_battery_app_info">Battery Settings</string>
+    <string name="quick_setup_notif_title">Notifications</string>
+    <string name="quick_setup_notif_desc">Shows the persistent control notification with quick Show, Hide, and Stop buttons.</string>
+    <string name="quick_setup_notif_action">Allow Notifications</string>
+    <string name="quick_setup_accessibility_title">Accessibility Service</string>
+    <string name="quick_setup_accessibility_desc">Enables automatic overlay start and stop when launching selected games.</string>
+    <string name="quick_setup_privileged_title">Shizuku or Root Access</string>
+    <string name="quick_setup_privileged_desc">Unlocks SurfaceFlinger real game FPS, CPU/GPU temperatures, and live CPU/GPU load.</string>
+    <string name="quick_setup_privileged_root_active">Root Mode Active</string>
+    <string name="quick_setup_privileged_shizuku_active">Shizuku Connected</string>
+    <string name="quick_setup_privileged_request_shizuku">Request Shizuku</string>
+    <string name="quick_setup_privileged_enable_root">Enable Root Mode</string>
+    <string name="quick_setup_grant_next">Grant Next Permission</string>
+    <string name="quick_setup_done">Done</string>
+    <string name="quick_setup_skip">Skip for Now</string>
+    <string name="quick_setup_banner_title">Finish Quick Setup</string>
+    <string name="quick_setup_banner_desc">%1$d of %2$d core permissions ready. Tap to configure.</string>
 </resources>

@@ -33,7 +33,11 @@ class MainActivity : ComponentActivity() {
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { /* handled by viewmodel check */ }
+    ) {
+        if (::viewModel.isInitialized) {
+            viewModel.checkNotificationPermission(this)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         var keepSplash = true
@@ -121,6 +125,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         viewModel.refreshStatus()
         viewModel.checkOverlayPermission(this)
+        viewModel.checkBatteryOptimization(this)
+        viewModel.checkNotificationPermission(this)
         viewModel.checkAccessibilityService(this)
     }
 }

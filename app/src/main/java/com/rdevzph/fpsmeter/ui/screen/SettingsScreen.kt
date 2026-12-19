@@ -64,6 +64,7 @@ fun SettingsScreen(
     onLanguageChange: (String) -> Unit,
     onStartOnBootChange: (Boolean) -> Unit = {},
     onToggleUseRoot: (Boolean) -> Unit = {},
+    onOpenQuickSetup: () -> Unit = {},
     onOpenDonation: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -367,17 +368,26 @@ fun SettingsScreen(
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable { isDiagnosticsOpen = true }
+                modifier = Modifier.fillMaxWidth()
             ) {
-                SettingsActionRow(
-                    icon = Icons.Default.PhoneAndroid,
-                    title = stringResource(R.string.device_diagnostics),
-                    subtitle = stringResource(R.string.device_diagnostics_desc),
-                    onClick = { isDiagnosticsOpen = true }
-                )
+                Column {
+                    SettingsActionRow(
+                        icon = Icons.Default.Checklist,
+                        title = stringResource(R.string.quick_setup_title),
+                        subtitle = stringResource(R.string.quick_setup_settings_desc),
+                        onClick = onOpenQuickSetup
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                    )
+                    SettingsActionRow(
+                        icon = Icons.Default.PhoneAndroid,
+                        title = stringResource(R.string.device_diagnostics),
+                        subtitle = stringResource(R.string.device_diagnostics_desc),
+                        onClick = { isDiagnosticsOpen = true }
+                    )
+                }
             }
 
             Spacer(Modifier.height(20.dp))

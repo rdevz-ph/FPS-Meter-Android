@@ -166,6 +166,7 @@ class FpsOverlayService : Service() {
     private var overlayGravity = Gravity.TOP or Gravity.START
     private var floatingToggleEnabled = false
     private var autoHideFloatingBubble = false
+    private var isBubbleManuallyHidden = false
     private var floatingBubbleAlpha = 0.8f
     private var fpsProvider = FpsProvider.CHOREOGRAPHER
     private var surfaceFlingerMethod = SurfaceFlingerMethod.LATENCY
@@ -444,18 +445,15 @@ class FpsOverlayService : Service() {
                     isGameRecordingConfigured = { isGameRecordingConfigured() },
                     onReturnToApp = { returnToApp() },
                     onHideBubble = {
-                        floatingToggleEnabled = false
+                        isBubbleManuallyHidden = true
                         floatingToggleButton?.hide()
-                        floatingToggleButton = null
-                        val saved = OverlaySettings.load(this)
-                        OverlaySettings.save(this, saved.copy(floatingToggleEnabled = false))
                     },
                     initialAlpha = floatingBubbleAlpha
                 )
             }
             floatingToggleButton?.setAlpha(floatingBubbleAlpha)
             floatingToggleButton?.updateState()
-            if (autoHideFloatingBubble && isOverlayVisible) {
+            if (isBubbleManuallyHidden || (autoHideFloatingBubble && isOverlayVisible)) {
                 floatingToggleButton?.hide()
             } else {
                 floatingToggleButton?.show()
@@ -479,6 +477,9 @@ class FpsOverlayService : Service() {
 
     private fun toggleOverlayVisibility() {
         isOverlayVisible = !isOverlayVisible
+        if (isOverlayVisible && autoHideFloatingBubble) {
+            isBubbleManuallyHidden = false
+        }
         if (::overlayView.isInitialized) {
             overlayView.visibility = if (isOverlayVisible) View.VISIBLE else View.GONE
         }
@@ -562,9 +563,13 @@ class FpsOverlayService : Service() {
         }
         if (intent.hasExtra(EXTRA_FLOATING_TOGGLE)) {
             floatingToggleEnabled = intent.getBooleanExtra(EXTRA_FLOATING_TOGGLE, floatingToggleEnabled)
+            isBubbleManuallyHidden = false
         }
         if (intent.hasExtra(EXTRA_AUTO_HIDE_FLOATING_BUBBLE)) {
             autoHideFloatingBubble = intent.getBooleanExtra(EXTRA_AUTO_HIDE_FLOATING_BUBBLE, autoHideFloatingBubble)
+            if (autoHideFloatingBubble) {
+                isBubbleManuallyHidden = false
+            }
         }
         if (intent.hasExtra(EXTRA_FLOATING_BUBBLE_ALPHA)) {
             floatingBubbleAlpha = intent.getFloatExtra(EXTRA_FLOATING_BUBBLE_ALPHA, floatingBubbleAlpha)

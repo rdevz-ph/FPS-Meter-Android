@@ -99,6 +99,8 @@ fun MainScreen(
     val isRootAvailable by viewModel.isRootAvailable.collectAsState()
     val isRootGranted by viewModel.isRootGranted.collectAsState()
     val overlayGranted by viewModel.overlayPermissionGranted.collectAsState()
+    val batteryOptimizationIgnored by viewModel.batteryOptimizationIgnored.collectAsState()
+    val notificationGranted by viewModel.notificationPermissionGranted.collectAsState()
     val overlayRunning by viewModel.isOverlayRunning.collectAsState()
     val settings by viewModel.settings.collectAsState()
     val statusMsg by viewModel.statusMessage.collectAsState()
@@ -121,9 +123,11 @@ fun MainScreen(
     var selectedAnalyticsGamePackage by rememberSaveable { mutableStateOf<String?>(null) }
     val isViewingAnalytics = currentTab == MainNavTab.HISTORY && selectedAnalyticsGamePackage != null
 
-    // Check overlay permission & accessibility on composition
+    // Check overlay, battery, notification & accessibility permissions on composition
     LaunchedEffect(Unit) {
         viewModel.checkOverlayPermission(context)
+        viewModel.checkBatteryOptimization(context)
+        viewModel.checkNotificationPermission(context)
         viewModel.checkAccessibilityService(context)
     }
 
@@ -140,6 +144,8 @@ fun MainScreen(
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshStatus()
                 viewModel.checkOverlayPermission(context)
+                viewModel.checkBatteryOptimization(context)
+                viewModel.checkNotificationPermission(context)
                 viewModel.checkAccessibilityService(context)
             }
         }
@@ -166,6 +172,30 @@ fun MainScreen(
 
     val prefs = remember(context) {
         context.getSharedPreferences("fps_meter_app_prefs", Context.MODE_PRIVATE)
+    }
+    val requiresNotificationPermission = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
+    val corePermissionsTotal = if (requiresNotificationPermission) 3 else 2
+    val corePermissionsGrantedCount = (if (overlayGranted) 1 else 0) +
+        (if (batteryOptimizationIgnored) 1 else 0) +
+        (if (requiresNotificationPermission && notificationGranted) 1 else 0)
+    val allCorePermissionsGranted = corePermissionsGrantedCount >= corePermissionsTotal
+
+    var isSetupWizardOpen by rememberSaveable {
+        val wizardCompleted = prefs.getBoolean("setup_wizard_completed", false)
+        val hasOverlay = Settings.canDrawOverlays(context)
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+        val hasBattery = pm?.isIgnoringBatteryOptimizations(context.packageName) ?: true
+        val hasNotif = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+        mutableStateOf(!wizardCompleted && (!hasOverlay || !hasBattery || !hasNotif))
+    }
+    val closeSetupWizard: () -> Unit = {
+        isSetupWizardOpen = false
+        prefs.edit().putBoolean("setup_wizard_completed", true).apply()
     }
     val changelogKey = remember(versionName, buildNumber) {
         "changelog_seen_v${versionName}_b$buildNumber"
@@ -247,7 +277,30 @@ fun MainScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if (isSettingsOpen) {
+        if (isSetupWizardOpen) {
+            SetupWizardScreen(
+                overlayGranted = overlayGranted,
+                batteryOptimizationIgnored = batteryOptimizationIgnored,
+                notificationGranted = notificationGranted,
+                accessibilityEnabled = accessibilityEnabled,
+                shizukuAvailable = shizukuAvailable,
+                shizukuGranted = shizukuGranted,
+                isRootAvailable = isRootAvailable,
+                isRootActive = settings.useRoot && isRootGranted,
+                onGrantOverlayViaShizuku = { viewModel.grantOverlayViaShizuku(context) },
+                onEnableAccessibilityViaShizuku = { viewModel.enableAccessibilityViaShizuku(context) },
+                onRequestShizukuPermission = { viewModel.requestShizukuPermission() },
+                onEnableRootMode = { viewModel.toggleUseRoot(true) },
+                onRefreshPermissions = {
+                    viewModel.refreshStatus()
+                    viewModel.checkOverlayPermission(context)
+                    viewModel.checkBatteryOptimization(context)
+                    viewModel.checkNotificationPermission(context)
+                    viewModel.checkAccessibilityService(context)
+                },
+                onDone = closeSetupWizard
+            )
+        } else if (isSettingsOpen) {
             SettingsScreen(
                 themeSettings = themeSettings,
                 currentLanguage = currentLanguage,
@@ -262,6 +315,10 @@ fun MainScreen(
                 },
                 onToggleUseRoot = { enabled ->
                     viewModel.toggleUseRoot(enabled)
+                },
+                onOpenQuickSetup = {
+                    isSettingsOpen = false
+                    isSetupWizardOpen = true
                 },
                 onOpenDonation = { showDonationDialog = true },
                 onBack = { isSettingsOpen = false }
@@ -315,6 +372,16 @@ fun MainScreen(
                                         expanded = showOverflowMenu,
                                         onDismissRequest = { showOverflowMenu = false }
                                     ) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.quick_setup_menu_item)) },
+                                            leadingIcon = {
+                                                Icon(Icons.Default.Checklist, contentDescription = null)
+                                            },
+                                            onClick = {
+                                                showOverflowMenu = false
+                                                isSetupWizardOpen = true
+                                            }
+                                        )
                                         DropdownMenuItem(
                                             text = { Text(stringResource(R.string.changelog_title)) },
                                             leadingIcon = {
@@ -379,6 +446,53 @@ fun MainScreen(
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
+                // === Quick Setup Banner (shown only when a core permission is missing) ===
+                if (!allCorePermissionsGranted) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { isSetupWizardOpen = true }
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Checklist,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.quick_setup_banner_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.quick_setup_banner_desc,
+                                        corePermissionsGrantedCount,
+                                        corePermissionsTotal
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
                 // === Privileged Access Status (Root / Shizuku) ===
                 val isOperatingWithRoot = settings.useRoot && isRootGranted
                 if (isOperatingWithRoot) {
@@ -833,7 +947,7 @@ fun MainScreen(
             SplashOverlay(versionName = versionName, buildNumber = buildNumber)
         }
 
-        if (showChangelogSheet && !showSplash) {
+        if (showChangelogSheet && !showSplash && !isSetupWizardOpen) {
             ChangelogBottomSheet(
                 versionName = versionName,
                 onDismiss = dismissChangelog

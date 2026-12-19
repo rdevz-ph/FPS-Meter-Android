@@ -424,4 +424,40 @@
     <string name="session_count_label">%d 次会话</string>
     <string name="last_played_label">最近运行：%s</string>
     <string name="smoothness_score_label">&gt;=45FPS</string>
+
+    <!-- Quick Setup Wizard -->
+    <string name="quick_setup_title">快速设置</string>
+    <string name="quick_setup_subtitle">授予所需权限以确保 FPS 监控稳定运行</string>
+    <string name="quick_setup_menu_item">快速设置</string>
+    <string name="quick_setup_settings_desc">检查并授予悬浮窗和后台稳定运行所需的权限</string>
+    <string name="quick_setup_progress">已授予 %1$d / %2$d 项核心权限</string>
+    <string name="quick_setup_all_ready">所有核心权限已就绪，可以开始使用了。</string>
+    <string name="quick_setup_missing_hint">请完成以下必需权限设置，避免悬浮窗被系统中断。</string>
+    <string name="quick_setup_section_core">核心权限</string>
+    <string name="quick_setup_section_optional">可选功能</string>
+    <string name="quick_setup_badge_required">必需</string>
+    <string name="quick_setup_badge_optional">可选</string>
+    <string name="quick_setup_badge_granted">已授予</string>
+    <string name="quick_setup_overlay_title">悬浮窗权限</string>
+    <string name="quick_setup_overlay_desc">允许 FPS Meter 在游戏和其他应用上方显示实时帧率悬浮窗。</string>
+    <string name="quick_setup_battery_title">无限制后台运行</string>
+    <string name="quick_setup_battery_desc">防止系统在后台限制或清理悬浮窗服务和悬浮球。</string>
+    <string name="quick_setup_battery_action">设为无限制</string>
+    <string name="quick_setup_battery_app_info">电池设置</string>
+    <string name="quick_setup_notif_title">通知权限</string>
+    <string name="quick_setup_notif_desc">用于在状态栏显示常驻控制通知，方便快速显示、隐藏或停止悬浮窗。</string>
+    <string name="quick_setup_notif_action">允许通知</string>
+    <string name="quick_setup_accessibility_title">无障碍服务</string>
+    <string name="quick_setup_accessibility_desc">用于在打开指定游戏时自动启动和关闭帧率悬浮窗。</string>
+    <string name="quick_setup_privileged_title">Shizuku 或 Root 权限</string>
+    <string name="quick_setup_privileged_desc">解锁 SurfaceFlinger 真实游戏帧率、CPU/GPU 温度和实时负载监控。</string>
+    <string name="quick_setup_privileged_root_active">Root 模式已启用</string>
+    <string name="quick_setup_privileged_shizuku_active">Shizuku 已连接</string>
+    <string name="quick_setup_privileged_request_shizuku">请求 Shizuku 权限</string>
+    <string name="quick_setup_privileged_enable_root">启用 Root 模式</string>
+    <string name="quick_setup_grant_next">授予下一项权限</string>
+    <string name="quick_setup_done">完成</string>
+    <string name="quick_setup_skip">暂不设置</string>
+    <string name="quick_setup_banner_title">完成快速设置</string>
+    <string name="quick_setup_banner_desc">已就绪 %1$d / %2$d 项核心权限，点击前往配置。</string>
 </resources>

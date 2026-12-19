@@ -11,6 +11,7 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
+import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
 import android.view.Gravity
@@ -224,6 +225,12 @@ class FpsViewModel(
     private val _overlayPermissionGranted = MutableStateFlow(false)
     val overlayPermissionGranted: StateFlow<Boolean> = _overlayPermissionGranted.asStateFlow()
 
+    private val _batteryOptimizationIgnored = MutableStateFlow(false)
+    val batteryOptimizationIgnored: StateFlow<Boolean> = _batteryOptimizationIgnored.asStateFlow()
+
+    private val _notificationPermissionGranted = MutableStateFlow(true)
+    val notificationPermissionGranted: StateFlow<Boolean> = _notificationPermissionGranted.asStateFlow()
+
     private val _isOverlayRunning = MutableStateFlow(FpsOverlayService.isRunning)
     val isOverlayRunning: StateFlow<Boolean> = _isOverlayRunning.asStateFlow()
 
@@ -270,6 +277,8 @@ class FpsViewModel(
         _settings.value = OverlaySettings.load(context)
         _themeSettings.value = AppThemeSettings.load(context)
         checkOverlayPermission(context)
+        checkBatteryOptimization(context)
+        checkNotificationPermission(context)
         checkAccessibilityService(context)
         refreshSessions()
     }
@@ -281,6 +290,24 @@ class FpsViewModel(
     fun checkOverlayPermission(context: Context): Boolean {
         val granted = Settings.canDrawOverlays(context)
         _overlayPermissionGranted.value = granted
+        return granted
+    }
+
+    fun checkBatteryOptimization(context: Context): Boolean {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val ignored = pm?.isIgnoringBatteryOptimizations(context.packageName) ?: true
+        _batteryOptimizationIgnored.value = ignored
+        return ignored
+    }
+
+    fun checkNotificationPermission(context: Context): Boolean {
+        val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+        _notificationPermissionGranted.value = granted
         return granted
     }
 
