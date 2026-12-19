@@ -143,10 +143,12 @@ fun MainScreen(
         viewModel.checkAccessibilityService(context)
     }
 
-    // Lazy load installed apps only when navigating to the Games tab
+    // Lazy load installed apps on Games tab and keep settings synced when returning to Meter tab
     LaunchedEffect(currentTab) {
         if (currentTab == MainNavTab.GAMES && installedApps.isEmpty()) {
             viewModel.loadInstalledApps()
+        } else if (currentTab == MainNavTab.METER) {
+            viewModel.refreshStatus()
         }
     }
 
@@ -1539,6 +1541,161 @@ fun OverlayControlCard(
                     settings = settings,
                     shizukuReady = shizukuReady,
                     onChange = onSettingsChange
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(8.dp))
+
+            // Collapsible chart & recording settings
+            var chartExpanded by remember { mutableStateOf(false) }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { chartExpanded = !chartExpanded }
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ShowChart,
+                    null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    stringResource(R.string.chart_settings),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.weight(1f))
+                Icon(
+                    if (chartExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    null,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            if (chartExpanded) {
+                Spacer(Modifier.height(12.dp))
+                ChartSettingsPanel(
+                    settings = settings,
+                    onChange = onSettingsChange
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ChartSettingsPanel(
+    settings: OverlaySettings,
+    onChange: (OverlaySettings) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.chart_record_metrics_title),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = stringResource(R.string.chart_record_metrics_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        val recordOptions = listOf(
+            Triple(R.string.chart_metric_bat_temp, settings.recordBatteryTemp) { v: Boolean -> settings.copy(recordBatteryTemp = v) },
+            Triple(R.string.chart_metric_cpu_temp, settings.recordCpuTemp) { v: Boolean -> settings.copy(recordCpuTemp = v) },
+            Triple(R.string.chart_metric_gpu_temp, settings.recordGpuTemp) { v: Boolean -> settings.copy(recordGpuTemp = v) },
+            Triple(R.string.chart_metric_power, settings.recordPower) { v: Boolean -> settings.copy(recordPower = v) },
+            Triple(R.string.chart_metric_cpu_load, settings.recordCpuLoad) { v: Boolean -> settings.copy(recordCpuLoad = v) },
+            Triple(R.string.chart_metric_gpu_load, settings.recordGpuLoad) { v: Boolean -> settings.copy(recordGpuLoad = v) }
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            recordOptions.forEach { (labelRes, checked, updater) ->
+                FilterChip(
+                    selected = checked,
+                    onClick = { onChange(updater(!checked)) },
+                    label = {
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    },
+                    leadingIcon = if (checked) {
+                        {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    } else null
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            text = stringResource(R.string.chart_display_metrics_title),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = stringResource(R.string.chart_display_metrics_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(8.dp))
+        val displayOptions = listOf(
+            Triple(R.string.chart_metric_fps, settings.chartShowFps) { v: Boolean -> settings.copy(chartShowFps = v) },
+            Triple(R.string.chart_metric_bat_temp, settings.chartShowBatteryTemp) { v: Boolean -> settings.copy(chartShowBatteryTemp = v) },
+            Triple(R.string.chart_metric_cpu_temp, settings.chartShowCpuTemp) { v: Boolean -> settings.copy(chartShowCpuTemp = v) },
+            Triple(R.string.chart_metric_gpu_temp, settings.chartShowGpuTemp) { v: Boolean -> settings.copy(chartShowGpuTemp = v) },
+            Triple(R.string.chart_metric_power, settings.chartShowPower) { v: Boolean -> settings.copy(chartShowPower = v) },
+            Triple(R.string.chart_metric_cpu_load, settings.chartShowCpuLoad) { v: Boolean -> settings.copy(chartShowCpuLoad = v) },
+            Triple(R.string.chart_metric_gpu_load, settings.chartShowGpuLoad) { v: Boolean -> settings.copy(chartShowGpuLoad = v) },
+            Triple(R.string.chart_metric_frametime, settings.chartShowFrameTime) { v: Boolean -> settings.copy(chartShowFrameTime = v) }
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            displayOptions.forEach { (labelRes, checked, updater) ->
+                FilterChip(
+                    selected = checked,
+                    onClick = { onChange(updater(!checked)) },
+                    label = {
+                        Text(
+                            text = stringResource(labelRes),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    },
+                    leadingIcon = if (checked) {
+                        {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    } else null
                 )
             }
         }

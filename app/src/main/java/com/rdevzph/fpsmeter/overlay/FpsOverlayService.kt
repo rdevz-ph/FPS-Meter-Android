@@ -275,7 +275,9 @@ class FpsOverlayService : Service() {
                     batTemp,
                     batWatts,
                     cpuTemp = cpuTemp,
-                    gpuTemp = gpuTemp
+                    gpuTemp = gpuTemp,
+                    cpuLoad = cpuLoad,
+                    gpuLoad = gpuLoad
                 )
 
                 val recActive = FpsRecordingManager.isRecordingActive()
@@ -1541,7 +1543,9 @@ class FpsOverlayService : Service() {
                         batTemp,
                         batWatts,
                         cpuTemp = cpuTemp,
-                        gpuTemp = gpuTemp
+                        gpuTemp = gpuTemp,
+                        cpuLoad = cpuLoad,
+                        gpuLoad = gpuLoad
                     )
 
                     val recActive = FpsRecordingManager.isRecordingActive()

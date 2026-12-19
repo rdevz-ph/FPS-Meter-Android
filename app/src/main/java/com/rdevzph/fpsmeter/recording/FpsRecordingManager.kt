@@ -41,6 +41,8 @@ object FpsRecordingManager {
     private val currentPowerSamples = mutableListOf<Float>()
     private val currentCpuTempSamples = mutableListOf<Float>()
     private val currentGpuTempSamples = mutableListOf<Float>()
+    private val currentCpuLoadSamples = mutableListOf<Float>()
+    private val currentGpuLoadSamples = mutableListOf<Float>()
 
     private fun isSystemTransientPackage(pkg: String): Boolean {
         return pkg == "com.android.systemui" ||
@@ -57,7 +59,9 @@ object FpsRecordingManager {
         temperature: Float = 0f,
         powerWatts: Float = 0f,
         cpuTemp: Float = 0f,
-        gpuTemp: Float = 0f
+        gpuTemp: Float = 0f,
+        cpuLoad: Float = -1f,
+        gpuLoad: Float = -1f
     ) {
         val now = System.currentTimeMillis()
         val settings = OverlaySettings.load(context)
@@ -87,17 +91,23 @@ object FpsRecordingManager {
                     if (fps > highestFps) highestFps = fps
                     if (fps < lowestFps) lowestFps = fps
                     currentFpsSamples.add(fps)
-                    if (temperature > 0f) {
+                    if (settings.recordBatteryTemp && temperature > 0f) {
                         currentTempSamples.add(temperature)
                     }
-                    if (powerWatts != 0f) {
-                        currentPowerSamples.add(powerWatts)
+                    if (settings.recordPower && powerWatts != 0f) {
+                        currentPowerSamples.add(kotlin.math.abs(powerWatts))
                     }
-                    if (cpuTemp > 0f) {
+                    if (settings.recordCpuTemp && cpuTemp > 0f) {
                         currentCpuTempSamples.add(cpuTemp)
                     }
-                    if (gpuTemp > 0f) {
+                    if (settings.recordGpuTemp && gpuTemp > 0f) {
                         currentGpuTempSamples.add(gpuTemp)
+                    }
+                    if (settings.recordCpuLoad && cpuLoad >= 0f) {
+                        currentCpuLoadSamples.add(cpuLoad)
+                    }
+                    if (settings.recordGpuLoad && gpuLoad >= 0f) {
+                        currentGpuLoadSamples.add(gpuLoad)
                     }
                 }
 
@@ -141,12 +151,16 @@ object FpsRecordingManager {
             currentPowerSamples.clear()
             currentCpuTempSamples.clear()
             currentGpuTempSamples.clear()
+            currentCpuLoadSamples.clear()
+            currentGpuLoadSamples.clear()
             if (fps > 0) {
                 currentFpsSamples.add(fps)
-                if (temperature > 0f) currentTempSamples.add(temperature)
-                if (powerWatts != 0f) currentPowerSamples.add(powerWatts)
-                if (cpuTemp > 0f) currentCpuTempSamples.add(cpuTemp)
-                if (gpuTemp > 0f) currentGpuTempSamples.add(gpuTemp)
+                if (settings.recordBatteryTemp && temperature > 0f) currentTempSamples.add(temperature)
+                if (settings.recordPower && powerWatts != 0f) currentPowerSamples.add(kotlin.math.abs(powerWatts))
+                if (settings.recordCpuTemp && cpuTemp > 0f) currentCpuTempSamples.add(cpuTemp)
+                if (settings.recordGpuTemp && gpuTemp > 0f) currentGpuTempSamples.add(gpuTemp)
+                if (settings.recordCpuLoad && cpuLoad >= 0f) currentCpuLoadSamples.add(cpuLoad)
+                if (settings.recordGpuLoad && gpuLoad >= 0f) currentGpuLoadSamples.add(gpuLoad)
             }
         }
     }
@@ -194,6 +208,10 @@ object FpsRecordingManager {
         currentFpsSamples.clear()
         currentTempSamples.clear()
         currentPowerSamples.clear()
+        currentCpuTempSamples.clear()
+        currentGpuTempSamples.clear()
+        currentCpuLoadSamples.clear()
+        currentGpuLoadSamples.clear()
         return true
     }
 
@@ -227,6 +245,8 @@ object FpsRecordingManager {
         val powerList = currentPowerSamples.toList()
         val cpuList = currentCpuTempSamples.toList()
         val gpuList = currentGpuTempSamples.toList()
+        val cpuLoadList = currentCpuLoadSamples.toList()
+        val gpuLoadList = currentGpuLoadSamples.toList()
 
         // Reset in-memory state
         activePackage = null
@@ -243,6 +263,8 @@ object FpsRecordingManager {
         currentPowerSamples.clear()
         currentCpuTempSamples.clear()
         currentGpuTempSamples.clear()
+        currentCpuLoadSamples.clear()
+        currentGpuLoadSamples.clear()
 
         // Discard trivial sessions with zero samples or under minimum duration
         if (count == 0L || durationSec < MIN_SESSION_DURATION_SEC) {
@@ -265,7 +287,9 @@ object FpsRecordingManager {
             tempList = tempList,
             powerList = powerList,
             cpuList = cpuList,
-            gpuList = gpuList
+            gpuList = gpuList,
+            cpuLoadList = cpuLoadList,
+            gpuLoadList = gpuLoadList
         )
 
         saveOrUpdateSession(context, record)
@@ -298,7 +322,9 @@ object FpsRecordingManager {
             tempList = currentTempSamples.toList(),
             powerList = currentPowerSamples.toList(),
             cpuList = currentCpuTempSamples.toList(),
-            gpuList = currentGpuTempSamples.toList()
+            gpuList = currentGpuTempSamples.toList(),
+            cpuLoadList = currentCpuLoadSamples.toList(),
+            gpuLoadList = currentGpuLoadSamples.toList()
         )
 
         saveOrUpdateSession(context, record)
@@ -319,7 +345,9 @@ object FpsRecordingManager {
         tempList: List<Float>,
         powerList: List<Float>,
         cpuList: List<Float> = emptyList(),
-        gpuList: List<Float> = emptyList()
+        gpuList: List<Float> = emptyList(),
+        cpuLoadList: List<Float> = emptyList(),
+        gpuLoadList: List<Float> = emptyList()
     ): FpsSessionRecord {
         val avgFps = if (count > 0L) (sum / count).toInt() else 0
 
@@ -377,7 +405,10 @@ object FpsRecordingManager {
             fpsSamples = fpsList,
             tempSamples = tempList,
             cpuTempSamples = cpuList,
-            gpuTempSamples = gpuList
+            gpuTempSamples = gpuList,
+            powerSamples = powerList,
+            cpuLoadSamples = cpuLoadList,
+            gpuLoadSamples = gpuLoadList
         )
     }
 

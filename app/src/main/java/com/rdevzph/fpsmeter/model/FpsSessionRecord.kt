@@ -29,7 +29,10 @@ data class FpsSessionRecord(
     val fpsSamples: List<Int> = emptyList(),
     val tempSamples: List<Float> = emptyList(),
     val cpuTempSamples: List<Float> = emptyList(),
-    val gpuTempSamples: List<Float> = emptyList()
+    val gpuTempSamples: List<Float> = emptyList(),
+    val powerSamples: List<Float> = emptyList(),
+    val cpuLoadSamples: List<Float> = emptyList(),
+    val gpuLoadSamples: List<Float> = emptyList()
 ) {
     fun toJson(): JSONObject {
         return JSONObject().apply {
@@ -69,6 +72,21 @@ data class FpsSessionRecord(
                 gpuTempSamples.forEach { arr.put(it.toDouble()) }
                 put("gpuTempSamples", arr)
             }
+            if (powerSamples.isNotEmpty()) {
+                val arr = JSONArray()
+                powerSamples.forEach { arr.put(it.toDouble()) }
+                put("powerSamples", arr)
+            }
+            if (cpuLoadSamples.isNotEmpty()) {
+                val arr = JSONArray()
+                cpuLoadSamples.forEach { arr.put(it.toDouble()) }
+                put("cpuLoadSamples", arr)
+            }
+            if (gpuLoadSamples.isNotEmpty()) {
+                val arr = JSONArray()
+                gpuLoadSamples.forEach { arr.put(it.toDouble()) }
+                put("gpuLoadSamples", arr)
+            }
         }
     }
 
@@ -99,6 +117,24 @@ data class FpsSessionRecord(
                         gpuList.add(arr.optDouble(i).toFloat())
                     }
                 }
+                val powerList = mutableListOf<Float>()
+                json.optJSONArray("powerSamples")?.let { arr ->
+                    for (i in 0 until arr.length()) {
+                        powerList.add(arr.optDouble(i).toFloat())
+                    }
+                }
+                val cpuLoadList = mutableListOf<Float>()
+                json.optJSONArray("cpuLoadSamples")?.let { arr ->
+                    for (i in 0 until arr.length()) {
+                        cpuLoadList.add(arr.optDouble(i).toFloat())
+                    }
+                }
+                val gpuLoadList = mutableListOf<Float>()
+                json.optJSONArray("gpuLoadSamples")?.let { arr ->
+                    for (i in 0 until arr.length()) {
+                        gpuLoadList.add(arr.optDouble(i).toFloat())
+                    }
+                }
 
                 val minFps = json.getInt("minFps")
                 val fallbackLow5 = json.optDouble("low5PercentFps", minFps.toDouble()).toFloat()
@@ -123,7 +159,10 @@ data class FpsSessionRecord(
                     fpsSamples = fpsList,
                     tempSamples = tempList,
                     cpuTempSamples = cpuList,
-                    gpuTempSamples = gpuList
+                    gpuTempSamples = gpuList,
+                    powerSamples = powerList,
+                    cpuLoadSamples = cpuLoadList,
+                    gpuLoadSamples = gpuLoadList
                 )
             } catch (e: Exception) {
                 null

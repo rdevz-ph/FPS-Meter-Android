@@ -80,6 +80,20 @@ data class OverlaySettings(
     val showBatLabel: Boolean = true,
     val showRamLabel: Boolean = true,
     val showSwapLabel: Boolean = true,
+    val recordBatteryTemp: Boolean = true,
+    val recordCpuTemp: Boolean = true,
+    val recordGpuTemp: Boolean = true,
+    val recordPower: Boolean = true,
+    val recordCpuLoad: Boolean = true,
+    val recordGpuLoad: Boolean = true,
+    val chartShowFps: Boolean = true,
+    val chartShowBatteryTemp: Boolean = true,
+    val chartShowCpuTemp: Boolean = true,
+    val chartShowGpuTemp: Boolean = true,
+    val chartShowPower: Boolean = true,
+    val chartShowCpuLoad: Boolean = true,
+    val chartShowGpuLoad: Boolean = true,
+    val chartShowFrameTime: Boolean = true,
     val startOnBoot: Boolean = false,
     val useRoot: Boolean = false
 ) {
@@ -129,6 +143,20 @@ data class OverlaySettings(
         private const val KEY_SHOW_BAT_LABEL = "show_bat_label"
         private const val KEY_SHOW_RAM_LABEL = "show_ram_label"
         private const val KEY_SHOW_SWAP_LABEL = "show_swap_label"
+        private const val KEY_RECORD_BAT_TEMP = "record_bat_temp"
+        private const val KEY_RECORD_CPU_TEMP = "record_cpu_temp"
+        private const val KEY_RECORD_GPU_TEMP = "record_gpu_temp"
+        private const val KEY_RECORD_POWER = "record_power"
+        private const val KEY_RECORD_CPU_LOAD = "record_cpu_load"
+        private const val KEY_RECORD_GPU_LOAD = "record_gpu_load"
+        private const val KEY_CHART_SHOW_FPS = "chart_show_fps"
+        private const val KEY_CHART_SHOW_BAT_TEMP = "chart_show_bat_temp"
+        private const val KEY_CHART_SHOW_CPU_TEMP = "chart_show_cpu_temp"
+        private const val KEY_CHART_SHOW_GPU_TEMP = "chart_show_gpu_temp"
+        private const val KEY_CHART_SHOW_POWER = "chart_show_power"
+        private const val KEY_CHART_SHOW_CPU_LOAD = "chart_show_cpu_load"
+        private const val KEY_CHART_SHOW_GPU_LOAD = "chart_show_gpu_load"
+        private const val KEY_CHART_SHOW_FRAME_TIME = "chart_show_frame_time"
         private const val KEY_OVERLAY_STYLE = "overlay_style"
         private const val KEY_SHOW_SOC_NAME = "show_soc_name"
         private const val KEY_START_ON_BOOT = "start_on_boot"
@@ -182,6 +210,20 @@ data class OverlaySettings(
                 showBatLabel = prefs.getBoolean(KEY_SHOW_BAT_LABEL, defaultSettings.showBatLabel),
                 showRamLabel = prefs.getBoolean(KEY_SHOW_RAM_LABEL, defaultSettings.showRamLabel),
                 showSwapLabel = prefs.getBoolean(KEY_SHOW_SWAP_LABEL, defaultSettings.showSwapLabel),
+                recordBatteryTemp = prefs.getBoolean(KEY_RECORD_BAT_TEMP, defaultSettings.recordBatteryTemp),
+                recordCpuTemp = prefs.getBoolean(KEY_RECORD_CPU_TEMP, defaultSettings.recordCpuTemp),
+                recordGpuTemp = prefs.getBoolean(KEY_RECORD_GPU_TEMP, defaultSettings.recordGpuTemp),
+                recordPower = prefs.getBoolean(KEY_RECORD_POWER, defaultSettings.recordPower),
+                recordCpuLoad = prefs.getBoolean(KEY_RECORD_CPU_LOAD, defaultSettings.recordCpuLoad),
+                recordGpuLoad = prefs.getBoolean(KEY_RECORD_GPU_LOAD, defaultSettings.recordGpuLoad),
+                chartShowFps = prefs.getBoolean(KEY_CHART_SHOW_FPS, defaultSettings.chartShowFps),
+                chartShowBatteryTemp = prefs.getBoolean(KEY_CHART_SHOW_BAT_TEMP, defaultSettings.chartShowBatteryTemp),
+                chartShowCpuTemp = prefs.getBoolean(KEY_CHART_SHOW_CPU_TEMP, defaultSettings.chartShowCpuTemp),
+                chartShowGpuTemp = prefs.getBoolean(KEY_CHART_SHOW_GPU_TEMP, defaultSettings.chartShowGpuTemp),
+                chartShowPower = prefs.getBoolean(KEY_CHART_SHOW_POWER, defaultSettings.chartShowPower),
+                chartShowCpuLoad = prefs.getBoolean(KEY_CHART_SHOW_CPU_LOAD, defaultSettings.chartShowCpuLoad),
+                chartShowGpuLoad = prefs.getBoolean(KEY_CHART_SHOW_GPU_LOAD, defaultSettings.chartShowGpuLoad),
+                chartShowFrameTime = prefs.getBoolean(KEY_CHART_SHOW_FRAME_TIME, defaultSettings.chartShowFrameTime),
                 startOnBoot = prefs.getBoolean(KEY_START_ON_BOOT, defaultSettings.startOnBoot),
                 useRoot = prefs.getBoolean(KEY_USE_ROOT, defaultSettings.useRoot)
             )
@@ -233,6 +275,20 @@ data class OverlaySettings(
                 putBoolean(KEY_SHOW_BAT_LABEL, settings.showBatLabel)
                 putBoolean(KEY_SHOW_RAM_LABEL, settings.showRamLabel)
                 putBoolean(KEY_SHOW_SWAP_LABEL, settings.showSwapLabel)
+                putBoolean(KEY_RECORD_BAT_TEMP, settings.recordBatteryTemp)
+                putBoolean(KEY_RECORD_CPU_TEMP, settings.recordCpuTemp)
+                putBoolean(KEY_RECORD_GPU_TEMP, settings.recordGpuTemp)
+                putBoolean(KEY_RECORD_POWER, settings.recordPower)
+                putBoolean(KEY_RECORD_CPU_LOAD, settings.recordCpuLoad)
+                putBoolean(KEY_RECORD_GPU_LOAD, settings.recordGpuLoad)
+                putBoolean(KEY_CHART_SHOW_FPS, settings.chartShowFps)
+                putBoolean(KEY_CHART_SHOW_BAT_TEMP, settings.chartShowBatteryTemp)
+                putBoolean(KEY_CHART_SHOW_CPU_TEMP, settings.chartShowCpuTemp)
+                putBoolean(KEY_CHART_SHOW_GPU_TEMP, settings.chartShowGpuTemp)
+                putBoolean(KEY_CHART_SHOW_POWER, settings.chartShowPower)
+                putBoolean(KEY_CHART_SHOW_CPU_LOAD, settings.chartShowCpuLoad)
+                putBoolean(KEY_CHART_SHOW_GPU_LOAD, settings.chartShowGpuLoad)
+                putBoolean(KEY_CHART_SHOW_FRAME_TIME, settings.chartShowFrameTime)
                 putBoolean(KEY_START_ON_BOOT, settings.startOnBoot)
                 putBoolean(KEY_USE_ROOT, settings.useRoot)
                 apply()

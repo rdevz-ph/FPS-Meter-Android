@@ -464,4 +464,22 @@
     <!-- Metric Labels -->
     <string name="metric_labels_title">Metric Labels</string>
     <string name="metric_labels_desc">Toggle individual labels (e.g. show 60 instead of FPS 60)</string>
+
+    <!-- Chart & Recording Settings -->
+    <string name="chart_settings">Chart Settings</string>
+    <string name="chart_record_metrics_title">Metrics to Record</string>
+    <string name="chart_record_metrics_desc">Choose which metrics are logged during gameplay sessions (FPS is always recorded)</string>
+    <string name="chart_display_metrics_title">Metrics to Show in Chart</string>
+    <string name="chart_display_metrics_desc">Choose which recorded metrics are plotted in Game Analytics</string>
+    <string name="chart_metric_fps">FPS</string>
+    <string name="chart_metric_bat_temp">Battery °C</string>
+    <string name="chart_metric_cpu_temp">CPU °C</string>
+    <string name="chart_metric_gpu_temp">GPU °C</string>
+    <string name="chart_metric_power">Power (W)</string>
+    <string name="chart_metric_cpu_load">CPU (%)</string>
+    <string name="chart_metric_gpu_load">GPU (%)</string>
+    <string name="chart_metric_frametime">Frame Time</string>
+    <string name="analytics_selected_sessions">%d selected</string>
+    <string name="analytics_clear_selection">Clear</string>
+    <string name="analytics_multiselect_hint">Long-press sessions to select multiple</string>
 </resources>

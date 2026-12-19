@@ -464,4 +464,22 @@
     <!-- Metric Labels -->
     <string name="metric_labels_title">指标标签</string>
     <string name="metric_labels_desc">可分别隐藏各项标签（例如仅显示 60 而非 FPS 60）</string>
+
+    <!-- Chart & Recording Settings -->
+    <string name="chart_settings">图表设置</string>
+    <string name="chart_record_metrics_title">记录指标</string>
+    <string name="chart_record_metrics_desc">选择游戏会话期间记录的指标（始终记录 FPS）</string>
+    <string name="chart_display_metrics_title">图表显示指标</string>
+    <string name="chart_display_metrics_desc">选择在游戏分析图表中显示的指标曲线</string>
+    <string name="chart_metric_fps">帧率</string>
+    <string name="chart_metric_bat_temp">电池温度</string>
+    <string name="chart_metric_cpu_temp">CPU 温度</string>
+    <string name="chart_metric_gpu_temp">GPU 温度</string>
+    <string name="chart_metric_power">功耗 (W)</string>
+    <string name="chart_metric_cpu_load">CPU 负载</string>
+    <string name="chart_metric_gpu_load">GPU 负载</string>
+    <string name="chart_metric_frametime">帧时间图</string>
+    <string name="analytics_selected_sessions">已选 %d 项</string>
+    <string name="analytics_clear_selection">清除</string>
+    <string name="analytics_multiselect_hint">长按会话可多选合并查看</string>
 </resources>
