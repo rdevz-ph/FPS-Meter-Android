@@ -72,6 +72,14 @@ data class OverlaySettings(
     val singleLineOverlay: Boolean = false,
     val overlayStyle: OverlayStyle = OverlayStyle.DEFAULT,
     val showSocName: Boolean = true,
+    val showFpsLabel: Boolean = true,
+    val showMsLabel: Boolean = true,
+    val showCpuLabel: Boolean = true,
+    val showGpuLabel: Boolean = true,
+    val showSocLabel: Boolean = true,
+    val showBatLabel: Boolean = true,
+    val showRamLabel: Boolean = true,
+    val showSwapLabel: Boolean = true,
     val startOnBoot: Boolean = false,
     val useRoot: Boolean = false
 ) {
@@ -113,6 +121,14 @@ data class OverlaySettings(
         private const val KEY_SHOW_SWAP = "show_swap"
         private const val KEY_RAM_UNIT = "ram_unit"
         private const val KEY_SINGLE_LINE_OVERLAY = "single_line_overlay"
+        private const val KEY_SHOW_FPS_LABEL = "show_fps_label"
+        private const val KEY_SHOW_MS_LABEL = "show_ms_label"
+        private const val KEY_SHOW_CPU_LABEL = "show_cpu_label"
+        private const val KEY_SHOW_GPU_LABEL = "show_gpu_label"
+        private const val KEY_SHOW_SOC_LABEL = "show_soc_label"
+        private const val KEY_SHOW_BAT_LABEL = "show_bat_label"
+        private const val KEY_SHOW_RAM_LABEL = "show_ram_label"
+        private const val KEY_SHOW_SWAP_LABEL = "show_swap_label"
         private const val KEY_OVERLAY_STYLE = "overlay_style"
         private const val KEY_SHOW_SOC_NAME = "show_soc_name"
         private const val KEY_START_ON_BOOT = "start_on_boot"
@@ -158,6 +174,14 @@ data class OverlaySettings(
                 singleLineOverlay = prefs.getBoolean(KEY_SINGLE_LINE_OVERLAY, defaultSettings.singleLineOverlay),
                 overlayStyle = OverlayStyle.fromString(prefs.getString(KEY_OVERLAY_STYLE, defaultSettings.overlayStyle.name)),
                 showSocName = prefs.getBoolean(KEY_SHOW_SOC_NAME, defaultSettings.showSocName),
+                showFpsLabel = prefs.getBoolean(KEY_SHOW_FPS_LABEL, defaultSettings.showFpsLabel),
+                showMsLabel = prefs.getBoolean(KEY_SHOW_MS_LABEL, defaultSettings.showMsLabel),
+                showCpuLabel = prefs.getBoolean(KEY_SHOW_CPU_LABEL, defaultSettings.showCpuLabel),
+                showGpuLabel = prefs.getBoolean(KEY_SHOW_GPU_LABEL, defaultSettings.showGpuLabel),
+                showSocLabel = prefs.getBoolean(KEY_SHOW_SOC_LABEL, defaultSettings.showSocLabel),
+                showBatLabel = prefs.getBoolean(KEY_SHOW_BAT_LABEL, defaultSettings.showBatLabel),
+                showRamLabel = prefs.getBoolean(KEY_SHOW_RAM_LABEL, defaultSettings.showRamLabel),
+                showSwapLabel = prefs.getBoolean(KEY_SHOW_SWAP_LABEL, defaultSettings.showSwapLabel),
                 startOnBoot = prefs.getBoolean(KEY_START_ON_BOOT, defaultSettings.startOnBoot),
                 useRoot = prefs.getBoolean(KEY_USE_ROOT, defaultSettings.useRoot)
             )
@@ -201,6 +225,14 @@ data class OverlaySettings(
                 putBoolean(KEY_SINGLE_LINE_OVERLAY, settings.singleLineOverlay)
                 putString(KEY_OVERLAY_STYLE, settings.overlayStyle.name)
                 putBoolean(KEY_SHOW_SOC_NAME, settings.showSocName)
+                putBoolean(KEY_SHOW_FPS_LABEL, settings.showFpsLabel)
+                putBoolean(KEY_SHOW_MS_LABEL, settings.showMsLabel)
+                putBoolean(KEY_SHOW_CPU_LABEL, settings.showCpuLabel)
+                putBoolean(KEY_SHOW_GPU_LABEL, settings.showGpuLabel)
+                putBoolean(KEY_SHOW_SOC_LABEL, settings.showSocLabel)
+                putBoolean(KEY_SHOW_BAT_LABEL, settings.showBatLabel)
+                putBoolean(KEY_SHOW_RAM_LABEL, settings.showRamLabel)
+                putBoolean(KEY_SHOW_SWAP_LABEL, settings.showSwapLabel)
                 putBoolean(KEY_START_ON_BOOT, settings.startOnBoot)
                 putBoolean(KEY_USE_ROOT, settings.useRoot)
                 apply()

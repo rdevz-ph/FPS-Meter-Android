@@ -10,6 +10,7 @@ import android.graphics.Color as AColor
 import android.net.Uri
 import android.provider.Settings
 import android.view.Gravity
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
@@ -61,6 +62,17 @@ enum class MainNavTab(val titleRes: Int, val icon: ImageVector) {
     METER(R.string.tab_meter, Icons.Default.Speed),
     GAMES(R.string.tab_games, Icons.Default.SportsEsports),
     HISTORY(R.string.tab_history, Icons.Default.QueryStats)
+}
+
+private fun openExternalUrl(context: Context, url: String) {
+    try {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    } catch (_: Exception) {
+        Toast.makeText(context, context.getString(R.string.unable_to_open_browser), Toast.LENGTH_SHORT).show()
+    }
 }
 
 @OptIn(
@@ -262,6 +274,14 @@ fun MainScreen(
                 putExtra(FpsOverlayService.EXTRA_SINGLE_LINE_OVERLAY, settings.singleLineOverlay)
                 putExtra(FpsOverlayService.EXTRA_OVERLAY_STYLE, settings.overlayStyle.name)
                 putExtra(FpsOverlayService.EXTRA_SHOW_SOC_NAME, settings.showSocName)
+                putExtra(FpsOverlayService.EXTRA_SHOW_FPS_LABEL, settings.showFpsLabel)
+                putExtra(FpsOverlayService.EXTRA_SHOW_MS_LABEL, settings.showMsLabel)
+                putExtra(FpsOverlayService.EXTRA_SHOW_CPU_LABEL, settings.showCpuLabel)
+                putExtra(FpsOverlayService.EXTRA_SHOW_GPU_LABEL, settings.showGpuLabel)
+                putExtra(FpsOverlayService.EXTRA_SHOW_SOC_LABEL, settings.showSocLabel)
+                putExtra(FpsOverlayService.EXTRA_SHOW_BAT_LABEL, settings.showBatLabel)
+                putExtra(FpsOverlayService.EXTRA_SHOW_RAM_LABEL, settings.showRamLabel)
+                putExtra(FpsOverlayService.EXTRA_SHOW_SWAP_LABEL, settings.showSwapLabel)
                 putExtra(FpsOverlayService.EXTRA_USE_ROOT, settings.useRoot)
             }
             context.startForegroundService(intent)
@@ -563,6 +583,14 @@ fun MainScreen(
                             putExtra(FpsOverlayService.EXTRA_SINGLE_LINE_OVERLAY, settings.singleLineOverlay)
                             putExtra(FpsOverlayService.EXTRA_OVERLAY_STYLE, settings.overlayStyle.name)
                             putExtra(FpsOverlayService.EXTRA_SHOW_SOC_NAME, settings.showSocName)
+                            putExtra(FpsOverlayService.EXTRA_SHOW_FPS_LABEL, settings.showFpsLabel)
+                            putExtra(FpsOverlayService.EXTRA_SHOW_MS_LABEL, settings.showMsLabel)
+                            putExtra(FpsOverlayService.EXTRA_SHOW_CPU_LABEL, settings.showCpuLabel)
+                            putExtra(FpsOverlayService.EXTRA_SHOW_GPU_LABEL, settings.showGpuLabel)
+                            putExtra(FpsOverlayService.EXTRA_SHOW_SOC_LABEL, settings.showSocLabel)
+                            putExtra(FpsOverlayService.EXTRA_SHOW_BAT_LABEL, settings.showBatLabel)
+                            putExtra(FpsOverlayService.EXTRA_SHOW_RAM_LABEL, settings.showRamLabel)
+                            putExtra(FpsOverlayService.EXTRA_SHOW_SWAP_LABEL, settings.showSwapLabel)
                             putExtra(FpsOverlayService.EXTRA_USE_ROOT, settings.useRoot)
                         }
                         context.startForegroundService(intent)
@@ -608,9 +636,17 @@ fun MainScreen(
                                 putExtra(FpsOverlayService.EXTRA_SINGLE_LINE_OVERLAY, newSettings.singleLineOverlay)
                                 putExtra(FpsOverlayService.EXTRA_OVERLAY_STYLE, newSettings.overlayStyle.name)
                                 putExtra(FpsOverlayService.EXTRA_SHOW_SOC_NAME, newSettings.showSocName)
+                                putExtra(FpsOverlayService.EXTRA_SHOW_FPS_LABEL, newSettings.showFpsLabel)
+                                putExtra(FpsOverlayService.EXTRA_SHOW_MS_LABEL, newSettings.showMsLabel)
+                                putExtra(FpsOverlayService.EXTRA_SHOW_CPU_LABEL, newSettings.showCpuLabel)
+                                putExtra(FpsOverlayService.EXTRA_SHOW_GPU_LABEL, newSettings.showGpuLabel)
+                                putExtra(FpsOverlayService.EXTRA_SHOW_SOC_LABEL, newSettings.showSocLabel)
+                                putExtra(FpsOverlayService.EXTRA_SHOW_BAT_LABEL, newSettings.showBatLabel)
+                                putExtra(FpsOverlayService.EXTRA_SHOW_RAM_LABEL, newSettings.showRamLabel)
+                                putExtra(FpsOverlayService.EXTRA_SHOW_SWAP_LABEL, newSettings.showSwapLabel)
                                 putExtra(FpsOverlayService.EXTRA_USE_ROOT, newSettings.useRoot)
                             }
-                            context.startForegroundService(intent)
+                            context.startService(intent)
                         }
                     }
                 )
@@ -630,7 +666,7 @@ fun MainScreen(
                                 putExtra(FpsOverlayService.EXTRA_AUTO_HIDE_FLOATING_BUBBLE, newSettings.autoHideFloatingBubble)
                                 putExtra(FpsOverlayService.EXTRA_FLOATING_BUBBLE_ALPHA, newSettings.floatingBubbleAlpha)
                             }
-                            context.startForegroundService(intent)
+                            context.startService(intent)
                         }
                     },
                     onToggleAutoHideBubble = { enabled ->
@@ -645,7 +681,7 @@ fun MainScreen(
                                 putExtra(FpsOverlayService.EXTRA_AUTO_HIDE_FLOATING_BUBBLE, newSettings.autoHideFloatingBubble)
                                 putExtra(FpsOverlayService.EXTRA_FLOATING_BUBBLE_ALPHA, newSettings.floatingBubbleAlpha)
                             }
-                            context.startForegroundService(intent)
+                            context.startService(intent)
                         }
                     },
                     onBubbleAlphaChange = { alpha ->
@@ -655,7 +691,7 @@ fun MainScreen(
                             val intent = Intent(context, FpsOverlayService::class.java).apply {
                                 putExtra(FpsOverlayService.EXTRA_FLOATING_BUBBLE_ALPHA, newSettings.floatingBubbleAlpha)
                             }
-                            context.startForegroundService(intent)
+                            context.startService(intent)
                         }
                     }
                 )
@@ -686,8 +722,7 @@ fun MainScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://rdevz-ph.github.io/FPS-Meter-Android/"))
-                                    context.startActivity(intent)
+                                    openExternalUrl(context, "https://rdevz-ph.github.io/FPS-Meter-Android/")
                                 }
                                 .padding(horizontal = 16.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -744,8 +779,7 @@ fun MainScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/rdevz-ph/FPS-Meter-Android"))
-                                    context.startActivity(intent)
+                                    openExternalUrl(context, "https://github.com/rdevz-ph/FPS-Meter-Android")
                                 }
                                 .padding(horizontal = 16.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -2347,6 +2381,94 @@ fun OverlaySettingsPanel(
 
         Spacer(Modifier.height(12.dp))
 
+        // Metric Labels (global switch + per-metric chips)
+        val allLabelsShown = settings.showFpsLabel &&
+            settings.showMsLabel &&
+            settings.showCpuLabel &&
+            settings.showGpuLabel &&
+            settings.showSocLabel &&
+            settings.showBatLabel &&
+            settings.showRamLabel &&
+            settings.showSwapLabel
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp)
+            ) {
+                Text(stringResource(R.string.metric_labels_title), style = MaterialTheme.typography.labelMedium)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    stringResource(R.string.metric_labels_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = allLabelsShown,
+                onCheckedChange = { showAll ->
+                    onChange(
+                        settings.copy(
+                            showFpsLabel = showAll,
+                            showMsLabel = showAll,
+                            showCpuLabel = showAll,
+                            showGpuLabel = showAll,
+                            showSocLabel = showAll,
+                            showBatLabel = showAll,
+                            showRamLabel = showAll,
+                            showSwapLabel = showAll
+                        )
+                    )
+                },
+                modifier = Modifier.scale(0.8f)
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        val labelOptions = listOf(
+            Triple("FPS", settings.showFpsLabel) { v: Boolean -> settings.copy(showFpsLabel = v) },
+            Triple("MS", settings.showMsLabel) { v: Boolean -> settings.copy(showMsLabel = v) },
+            Triple("CPU", settings.showCpuLabel) { v: Boolean -> settings.copy(showCpuLabel = v) },
+            Triple("GPU", settings.showGpuLabel) { v: Boolean -> settings.copy(showGpuLabel = v) },
+            Triple("SOC", settings.showSocLabel) { v: Boolean -> settings.copy(showSocLabel = v) },
+            Triple("BAT", settings.showBatLabel) { v: Boolean -> settings.copy(showBatLabel = v) },
+            Triple("RAM", settings.showRamLabel) { v: Boolean -> settings.copy(showRamLabel = v) },
+            Triple("SWP", settings.showSwapLabel) { v: Boolean -> settings.copy(showSwapLabel = v) }
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            labelOptions.forEach { (label, checked, updater) ->
+                FilterChip(
+                    selected = checked,
+                    onClick = { onChange(updater(!checked)) },
+                    label = {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    },
+                    leadingIcon = if (checked) {
+                        {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    } else null
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
         // Position presets
         Text(stringResource(R.string.position_presets), style = MaterialTheme.typography.labelMedium)
         Spacer(Modifier.height(8.dp))
@@ -2463,13 +2585,16 @@ fun OverlaySettingsPanel(
                                 tagColor: Color,
                                 cells: List<Pair<String, Color>>,
                                 separator: String? = null,
-                                customSpaceAfterTag: String? = null
+                                customSpaceAfterTag: String? = null,
+                                showTag: Boolean = true
                             ) {
-                                withStyle(SpanStyle(color = tagColor, fontWeight = FontWeight.Bold)) {
-                                    append(tag)
+                                if (showTag) {
+                                    withStyle(SpanStyle(color = tagColor, fontWeight = FontWeight.Bold)) {
+                                        append(tag)
+                                    }
+                                    val spaceAfterTag = customSpaceAfterTag ?: (if (settings.singleLineOverlay) "\u00A0" else "    ")
+                                    append(spaceAfterTag)
                                 }
-                                val spaceAfterTag = customSpaceAfterTag ?: (if (settings.singleLineOverlay) "\u00A0" else "    ")
-                                append(spaceAfterTag)
                                 val spaceBetweenCells = separator ?: (if (settings.singleLineOverlay) " " else "    ")
                                 cells.forEachIndexed { index, (value, vColor) ->
                                     if (index > 0) {
@@ -2512,7 +2637,7 @@ fun OverlaySettingsPanel(
                                 if (hasGpuLoad) {
                                     gpuCells.add("45%" to colorVal)
                                 }
-                                appendPreviewRow("GPU", colorGpu, gpuCells)
+                                appendPreviewRow("GPU", colorGpu, gpuCells, showTag = settings.showGpuLabel)
                             }
 
                             // 3. CPU row (only if CPU temp or load enabled)
@@ -2528,14 +2653,14 @@ fun OverlaySettingsPanel(
                                 }
                                 val freqStr = if (settings.singleLineOverlay) "1800MHz" else "1800 MHz"
                                 cpuCells.add(freqStr to colorVal)
-                                appendPreviewRow("CPU", colorCpu, cpuCells)
+                                appendPreviewRow("CPU", colorCpu, cpuCells, showTag = settings.showCpuLabel)
                             }
 
                             // 4. SoC row (only if SoC temp enabled)
                             if (hasSoc) {
                                 newPreviewLine()
                                 val socTempStr = if (settings.singleLineOverlay) "45.2°C" else "45.2 °C"
-                                appendPreviewRow("SOC", colorSocTag, listOf(socTempStr to colorVal))
+                                appendPreviewRow("SOC", colorSocTag, listOf(socTempStr to colorVal), showTag = settings.showSocLabel)
                             }
 
                             // 5. BAT row (only if battery temp, level, or power enabled)
@@ -2552,7 +2677,7 @@ fun OverlaySettingsPanel(
                                     }
                                     batCells.add(powerStr to colorVal)
                                 }
-                                appendPreviewRow("BAT", colorBat, batCells, customSpaceAfterTag = if (settings.singleLineOverlay) "\u00A0" else "     ")
+                                appendPreviewRow("BAT", colorBat, batCells, customSpaceAfterTag = if (settings.singleLineOverlay) "\u00A0" else "     ", showTag = settings.showBatLabel)
                             }
 
                             // 6. RAM row (only if RAM overlay enabled)
@@ -2563,18 +2688,18 @@ fun OverlaySettingsPanel(
                                 newPreviewLine()
                                 if (settings.showAvailableRam && settings.showUsedRam) {
                                     if (settings.singleLineOverlay) {
-                                        appendPreviewRow("RAM", colorRam, listOf(availPreview to colorVal, usedPreview to colorVal), separator = " | ")
+                                        appendPreviewRow("RAM", colorRam, listOf(availPreview to colorVal, usedPreview to colorVal), separator = " | ", showTag = settings.showRamLabel)
                                     } else {
-                                        appendPreviewRow("RAM", colorRam, listOf(availPreview to colorVal), customSpaceAfterTag = ramSpace)
-                                        append("\n          ")
+                                        appendPreviewRow("RAM", colorRam, listOf(availPreview to colorVal), customSpaceAfterTag = ramSpace, showTag = settings.showRamLabel)
+                                        append(if (settings.showRamLabel) "\n          " else "\n")
                                         withStyle(SpanStyle(color = colorVal, fontWeight = FontWeight.Bold)) {
                                             append(usedPreview)
                                         }
                                     }
                                 } else if (settings.showAvailableRam) {
-                                    appendPreviewRow("RAM", colorRam, listOf(availPreview to colorVal), customSpaceAfterTag = ramSpace)
+                                    appendPreviewRow("RAM", colorRam, listOf(availPreview to colorVal), customSpaceAfterTag = ramSpace, showTag = settings.showRamLabel)
                                 } else if (settings.showUsedRam) {
-                                    appendPreviewRow("RAM", colorRam, listOf(usedPreview to colorVal), customSpaceAfterTag = ramSpace)
+                                    appendPreviewRow("RAM", colorRam, listOf(usedPreview to colorVal), customSpaceAfterTag = ramSpace, showTag = settings.showRamLabel)
                                 }
                             }
 
@@ -2583,20 +2708,25 @@ fun OverlaySettingsPanel(
                                 val swapPreview = if (settings.ramUnit == RamUnit.MB) "1024 MB (25%)" else "1.0 GB (25%)"
                                 val swapSpace = if (settings.singleLineOverlay) "\u00A0" else "   "
                                 newPreviewLine()
-                                appendPreviewRow("SWP", colorSwap, listOf(swapPreview to colorVal), customSpaceAfterTag = swapSpace)
+                                appendPreviewRow("SWP", colorSwap, listOf(swapPreview to colorVal), customSpaceAfterTag = swapSpace, showTag = settings.showSwapLabel)
                             }
 
                             // 8. FPS row (only shown if showFps)
                             if (settings.showFps) {
                                 newPreviewLine()
-                                val fpsCells = mutableListOf("60 FPS" to colorVal)
+                                val fpsCells = mutableListOf((if (settings.showFpsLabel) "60 FPS" else "60") to colorVal)
                                 if (hasApi) {
                                     fpsCells.add("VK" to colorApi)
                                 }
                                 if (hasMs) {
-                                    fpsCells.add((if (settings.singleLineOverlay) "16.6ms" else "16.6 ms") to colorVal)
+                                    val msText = if (settings.showMsLabel) {
+                                        if (settings.singleLineOverlay) "16.6ms" else "16.6 ms"
+                                    } else {
+                                        "16.6"
+                                    }
+                                    fpsCells.add(msText to colorVal)
                                 }
-                                appendPreviewRow("FPS", colorFps, fpsCells)
+                                appendPreviewRow("FPS", colorFps, fpsCells, showTag = settings.showFpsLabel)
                             }
 
                             if (length == 0) {
@@ -2610,8 +2740,10 @@ fun OverlaySettingsPanel(
 
                             if (settings.showFps) {
                                 // === Line 1: Performance Group (FPS, Graphics API, Frame Time) ===
-                                withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) {
-                                    append("FPS ")
+                                if (settings.showFpsLabel) {
+                                    withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) {
+                                        append("FPS ")
+                                    }
                                 }
                                 withStyle(SpanStyle(color = fpsValueColor, fontWeight = FontWeight.Bold)) {
                                     append("60")
@@ -2626,8 +2758,10 @@ fun OverlaySettingsPanel(
 
                                 if (hasMs) {
                                     withStyle(SpanStyle(color = Color.Gray)) { append("  |  ") }
-                                    withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) {
-                                        append("MS ")
+                                    if (settings.showMsLabel) {
+                                        withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) {
+                                            append("MS ")
+                                        }
                                     }
                                     withStyle(SpanStyle(color = valueColor, fontWeight = FontWeight.Bold)) {
                                         append("16")
@@ -2641,12 +2775,14 @@ fun OverlaySettingsPanel(
                                     append("\n")
                                 }
                                 var isFirstThermalOnLine = if (settings.showFps) useNextLine else true
-                                fun appendThermal(tag: String, value: String) {
+                                fun appendThermal(tag: String, value: String, showTag: Boolean = true) {
                                     if (!isFirstThermalOnLine) {
                                         withStyle(SpanStyle(color = Color.Gray)) { append("  |  ") }
                                     }
-                                    withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) {
-                                        append("$tag ")
+                                    if (showTag) {
+                                        withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) {
+                                            append("$tag ")
+                                        }
                                     }
                                     withStyle(SpanStyle(color = valueColor, fontWeight = FontWeight.Bold)) {
                                         append(value)
@@ -2661,7 +2797,7 @@ fun OverlaySettingsPanel(
                                         hasCpuLoad -> "52%"
                                         else -> "42.1°C"
                                     }
-                                    appendThermal("CPU", cpuDisplay)
+                                    appendThermal("CPU", cpuDisplay, settings.showCpuLabel)
                                 }
                                 if (hasGpu || hasGpuLoad) {
                                     val gpuDisplay = when {
@@ -2669,19 +2805,19 @@ fun OverlaySettingsPanel(
                                         hasGpuLoad -> "45%"
                                         else -> "38.5°C"
                                     }
-                                    appendThermal("GPU", gpuDisplay)
+                                    appendThermal("GPU", gpuDisplay, settings.showGpuLabel)
                                 }
-                                if (hasSoc) appendThermal("SOC", "45.2°C")
+                                if (hasSoc) appendThermal("SOC", "45.2°C", settings.showSocLabel)
                                 val powerPreview = if (settings.showBatteryCurrent) "-2.4W (-600mA)" else "-2.4W"
                                 val powerSuffix = if (hasBattPower) " $powerPreview" else ""
                                 if (hasBattBoth) {
-                                    appendThermal("BAT", "38.5°C (85%)$powerSuffix")
+                                    appendThermal("BAT", "38.5°C (85%)$powerSuffix", settings.showBatLabel)
                                 } else if (hasBatt) {
-                                    appendThermal("BATT", "38.5°C$powerSuffix")
+                                    appendThermal("BATT", "38.5°C$powerSuffix", settings.showBatLabel)
                                 } else if (hasBattLevel) {
-                                    appendThermal("BAT", "85%$powerSuffix")
+                                    appendThermal("BAT", "85%$powerSuffix", settings.showBatLabel)
                                 } else if (hasBattPower) {
-                                    appendThermal("BAT", powerPreview)
+                                    appendThermal("BAT", powerPreview, settings.showBatLabel)
                                 }
                             }
 
@@ -2699,8 +2835,10 @@ fun OverlaySettingsPanel(
 
                                 if (settings.showAvailableRam && settings.showUsedRam) {
                                     if (settings.singleLineOverlay) {
-                                        withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) {
-                                            append("RAM: ")
+                                        if (settings.showRamLabel) {
+                                            withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) {
+                                                append("RAM: ")
+                                            }
                                         }
                                         withStyle(SpanStyle(color = valueColor, fontWeight = FontWeight.Bold)) {
                                             append(availPreview)
@@ -2710,27 +2848,33 @@ fun OverlaySettingsPanel(
                                             append(usedPreview)
                                         }
                                     } else {
-                                        withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) {
-                                            append("RAM: ")
+                                        if (settings.showRamLabel) {
+                                            withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) {
+                                                append("RAM: ")
+                                            }
                                         }
                                         withStyle(SpanStyle(color = valueColor, fontWeight = FontWeight.Bold)) {
                                             append(availPreview)
                                         }
-                                        append("\n           ")
+                                        append(if (settings.showRamLabel) "\n           " else "\n")
                                         withStyle(SpanStyle(color = valueColor, fontWeight = FontWeight.Bold)) {
                                             append(usedPreview)
                                         }
                                     }
                                 } else if (settings.showAvailableRam) {
-                                    withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) {
-                                        append("RAM: ")
+                                    if (settings.showRamLabel) {
+                                        withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) {
+                                            append("RAM: ")
+                                        }
                                     }
                                     withStyle(SpanStyle(color = valueColor, fontWeight = FontWeight.Bold)) {
                                         append(availPreview)
                                     }
                                 } else if (settings.showUsedRam) {
-                                    withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) {
-                                        append("RAM: ")
+                                    if (settings.showRamLabel) {
+                                        withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) {
+                                            append("RAM: ")
+                                        }
                                     }
                                     withStyle(SpanStyle(color = valueColor, fontWeight = FontWeight.Bold)) {
                                         append(usedPreview)
@@ -2749,8 +2893,10 @@ fun OverlaySettingsPanel(
                                 }
                                 val swapPreview = if (settings.ramUnit == RamUnit.MB) "1024 MB (25%)" else "1.0 GB (25%)"
                                 val swapTagSpace = if (settings.singleLineOverlay) "\u00A0" else " "
-                                withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) {
-                                    append("SWP:$swapTagSpace")
+                                if (settings.showSwapLabel) {
+                                    withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) {
+                                        append("SWP:$swapTagSpace")
+                                    }
                                 }
                                 withStyle(SpanStyle(color = valueColor, fontWeight = FontWeight.Bold)) {
                                     append(swapPreview)
@@ -2861,8 +3007,7 @@ fun DeveloperCard() {
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
                     .clickable {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://romel-portfolio.vercel.app/"))
-                        context.startActivity(intent)
+                        openExternalUrl(context, "https://romel-portfolio.vercel.app/")
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -2881,8 +3026,7 @@ fun DeveloperCard() {
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .clickable {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://romel-portfolio.vercel.app/"))
-                        context.startActivity(intent)
+                        openExternalUrl(context, "https://romel-portfolio.vercel.app/")
                     }
                     .padding(horizontal = 8.dp, vertical = 2.dp)
             ) {
@@ -2916,8 +3060,7 @@ fun DeveloperCard() {
             ) {
                 OutlinedButton(
                     onClick = {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://rdevz-ph.github.io/FPS-Meter-Android/"))
-                        context.startActivity(intent)
+                        openExternalUrl(context, "https://rdevz-ph.github.io/FPS-Meter-Android/")
                     },
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
@@ -2940,8 +3083,7 @@ fun DeveloperCard() {
 
                 Button(
                     onClick = {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/rdevz-ph"))
-                        context.startActivity(intent)
+                        openExternalUrl(context, "https://github.com/rdevz-ph")
                     },
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(

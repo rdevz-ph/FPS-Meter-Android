@@ -7,8 +7,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
+import java.io.BufferedWriter
 import java.io.File
 import java.io.InputStreamReader
+import java.io.OutputStreamWriter
+import java.util.concurrent.atomic.AtomicLong
 
 data class RootDiagnosticsInfo(
     val isAvailable: Boolean = false,
@@ -342,6 +345,8 @@ object ShellHelper {
                 Log.e(TAG, "Error running root command: $command", e)
                 runShizukuProcess(command)
             } finally {
+                try { process?.errorStream?.close() } catch (_: Exception) {}
+                try { process?.outputStream?.close() } catch (_: Exception) {}
                 try {
                     process?.destroy()
                 } catch (_: Exception) {
@@ -353,29 +358,125 @@ object ShellHelper {
         return runShizukuProcess(command)
     }
 
-    @Suppress("DEPRECATION")
-    private fun runShizukuProcess(command: String): String {
-        var process: Process? = null
+    private val shizukuLock = Any()
+    private val commandCounter = AtomicLong(0L)
+    private var shizukuShellProcess: Process? = null
+    private var shizukuWriter: BufferedWriter? = null
+    private var shizukuReader: BufferedReader? = null
+
+    /**
+     * Closes the persistent Shizuku shell process and releases its streams and BinderProxy.
+     */
+    fun closePersistentShell() {
+        synchronized(shizukuLock) {
+            closePersistentShellLocked()
+        }
+    }
+
+    private fun closePersistentShellLocked() {
+        try { shizukuWriter?.close() } catch (_: Exception) {}
+        try { shizukuReader?.close() } catch (_: Exception) {}
+        try { shizukuShellProcess?.errorStream?.close() } catch (_: Exception) {}
+        try { shizukuShellProcess?.inputStream?.close() } catch (_: Exception) {}
+        try { shizukuShellProcess?.outputStream?.close() } catch (_: Exception) {}
+        try { shizukuShellProcess?.destroy() } catch (_: Exception) {}
+        shizukuWriter = null
+        shizukuReader = null
+        shizukuShellProcess = null
+    }
+
+    private fun isProcessAlive(process: Process?): Boolean {
+        if (process == null) return false
         return try {
-            if (!rikka.shizuku.Shizuku.pingBinder()) return ""
-            process = rikka.shizuku.Shizuku.newProcess(arrayOf("sh", "-c", command), null, null)
-            val output = StringBuilder()
-            BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
-                var line: String?
-                while (reader.readLine().also { line = it } != null) {
-                    output.append(line).append("\n")
+            process.exitValue()
+            false
+        } catch (_: IllegalThreadStateException) {
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun ensureShizukuShellLocked(): Boolean {
+        if (isProcessAlive(shizukuShellProcess) && shizukuWriter != null && shizukuReader != null) {
+            return true
+        }
+        closePersistentShellLocked()
+        return try {
+            val process = rikka.shizuku.Shizuku.newProcess(arrayOf("sh"), null, null)
+            val writer = BufferedWriter(OutputStreamWriter(process.outputStream))
+            val reader = BufferedReader(InputStreamReader(process.inputStream))
+            // Redirect stderr once to prevent OS pipe buffer from filling and blocking the shell
+            writer.write("exec 2>/dev/null\n")
+            writer.flush()
+            shizukuShellProcess = process
+            shizukuWriter = writer
+            shizukuReader = reader
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "Error starting persistent Shizuku shell", e)
+            closePersistentShellLocked()
+            false
+        }
+    }
+
+    /**
+     * Executes a command over a single persistent Shizuku shell session to avoid leaking
+     * BinderProxy instances from repeated Shizuku.newProcess() calls.
+     */
+    private fun runShizukuProcess(command: String): String {
+        synchronized(shizukuLock) {
+            if (!try { rikka.shizuku.Shizuku.pingBinder() } catch (_: Exception) { false }) {
+                closePersistentShellLocked()
+                return ""
+            }
+
+            // Try once, and if the persistent shell died mid-command, restart it once and retry
+            repeat(2) { attempt ->
+                if (!ensureShizukuShellLocked()) return ""
+                val writer = shizukuWriter ?: return ""
+                val reader = shizukuReader ?: return ""
+                val sentinel = "__FPSM_CMD_END_${commandCounter.incrementAndGet()}__"
+
+                try {
+                    writer.write(command)
+                    writer.write("\necho ")
+                    writer.write(sentinel)
+                    writer.write("\n")
+                    writer.flush()
+
+                    val output = StringBuilder()
+                    var line: String?
+                    var reachedSentinel = false
+                    while (reader.readLine().also { line = it } != null) {
+                        val currentLine = line ?: break
+                        if (currentLine == sentinel) {
+                            reachedSentinel = true
+                            break
+                        }
+                        if (currentLine.endsWith(sentinel)) {
+                            val prefix = currentLine.removeSuffix(sentinel)
+                            if (prefix.isNotEmpty()) {
+                                output.append(prefix).append("\n")
+                            }
+                            reachedSentinel = true
+                            break
+                        }
+                        output.append(currentLine).append("\n")
+                    }
+
+                    if (reachedSentinel) {
+                        return output.toString()
+                    }
+                    // Shell exited unexpectedly before sentinel
+                    closePersistentShellLocked()
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error running Shizuku command (attempt ${attempt + 1}): $command", e)
+                    closePersistentShellLocked()
                 }
             }
-            process.waitFor()
-            output.toString()
-        } catch (e: Exception) {
-            Log.e(TAG, "Error running Shizuku command: $command", e)
-            ""
-        } finally {
-            try {
-                process?.destroy()
-            } catch (_: Exception) {
-            }
+            return ""
         }
     }
 }

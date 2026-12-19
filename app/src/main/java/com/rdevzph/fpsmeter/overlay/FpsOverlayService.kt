@@ -2,6 +2,7 @@ package com.rdevzph.fpsmeter.overlay
 
 import android.app.ActivityManager
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -43,6 +44,7 @@ import com.rdevzph.fpsmeter.model.SurfaceFlingerMethod
 import com.rdevzph.fpsmeter.recording.FpsRecordingManager
 import com.rdevzph.fpsmeter.util.DeviceHardwareHelper
 import com.rdevzph.fpsmeter.util.LocaleHelper
+import com.rdevzph.fpsmeter.util.ShellHelper
 import com.rdevzph.fpsmeter.viewmodel.OverlaySettings
 import kotlinx.coroutines.*
 import rikka.shizuku.Shizuku
@@ -100,6 +102,14 @@ class FpsOverlayService : Service() {
         const val EXTRA_SINGLE_LINE_OVERLAY = "single_line_overlay"
         const val EXTRA_OVERLAY_STYLE = "overlay_style"
         const val EXTRA_SHOW_SOC_NAME = "show_soc_name"
+        const val EXTRA_SHOW_FPS_LABEL = "show_fps_label"
+        const val EXTRA_SHOW_MS_LABEL = "show_ms_label"
+        const val EXTRA_SHOW_CPU_LABEL = "show_cpu_label"
+        const val EXTRA_SHOW_GPU_LABEL = "show_gpu_label"
+        const val EXTRA_SHOW_SOC_LABEL = "show_soc_label"
+        const val EXTRA_SHOW_BAT_LABEL = "show_bat_label"
+        const val EXTRA_SHOW_RAM_LABEL = "show_ram_label"
+        const val EXTRA_SHOW_SWAP_LABEL = "show_swap_label"
         const val EXTRA_USE_ROOT = "use_root"
 
         @Volatile
@@ -183,6 +193,14 @@ class FpsOverlayService : Service() {
     private var isOverlaySingleLineApplied = false
     private var overlayStyle = OverlayStyle.DEFAULT
     private var showSocName = true
+    private var showFpsLabel = true
+    private var showMsLabel = true
+    private var showCpuLabel = true
+    private var showGpuLabel = true
+    private var showSocLabel = true
+    private var showBatLabel = true
+    private var showRamLabel = true
+    private var showSwapLabel = true
     private var useRoot = false
 
     data class RamSample(
@@ -317,6 +335,14 @@ class FpsOverlayService : Service() {
         singleLineOverlay = saved.singleLineOverlay
         overlayStyle = saved.overlayStyle
         showSocName = saved.showSocName
+        showFpsLabel = saved.showFpsLabel
+        showMsLabel = saved.showMsLabel
+        showCpuLabel = saved.showCpuLabel
+        showGpuLabel = saved.showGpuLabel
+        showSocLabel = saved.showSocLabel
+        showBatLabel = saved.showBatLabel
+        showRamLabel = saved.showRamLabel
+        showSwapLabel = saved.showSwapLabel
         useRoot = saved.useRoot
         if (useRoot && !com.rdevzph.fpsmeter.util.ShellHelper.isRootGranted.value) {
             serviceScope.launch(Dispatchers.IO) {
@@ -337,7 +363,26 @@ class FpsOverlayService : Service() {
         FpsTileService.updateTile(this)
     }
 
+    private fun ensureNotificationChannel() {
+        val nm = getSystemService(NotificationManager::class.java) ?: return
+        if (nm.getNotificationChannel(CHANNEL_ID) == null) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                getString(R.string.notif_channel_name),
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = getString(R.string.notif_channel_desc)
+                setShowBadge(false)
+            }
+            nm.createNotificationChannel(channel)
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Always call startForeground() immediately to satisfy Android's startForegroundService() contract
+        ensureNotificationChannel()
+        startForeground(NOTIF_ID, buildNotification())
+
         when (intent?.action) {
             ACTION_STOP -> {
                 stop(this)
@@ -352,7 +397,6 @@ class FpsOverlayService : Service() {
         intent?.let { applySettings(it) }
 
         if (!::overlayView.isInitialized) {
-            startForeground(NOTIF_ID, buildNotification())
             createOverlayView()
             startMeasuring()
         } else {
@@ -657,6 +701,30 @@ class FpsOverlayService : Service() {
         if (intent.hasExtra(EXTRA_SHOW_SOC_NAME)) {
             showSocName = intent.getBooleanExtra(EXTRA_SHOW_SOC_NAME, showSocName)
         }
+        if (intent.hasExtra(EXTRA_SHOW_FPS_LABEL)) {
+            showFpsLabel = intent.getBooleanExtra(EXTRA_SHOW_FPS_LABEL, showFpsLabel)
+        }
+        if (intent.hasExtra(EXTRA_SHOW_MS_LABEL)) {
+            showMsLabel = intent.getBooleanExtra(EXTRA_SHOW_MS_LABEL, showMsLabel)
+        }
+        if (intent.hasExtra(EXTRA_SHOW_CPU_LABEL)) {
+            showCpuLabel = intent.getBooleanExtra(EXTRA_SHOW_CPU_LABEL, showCpuLabel)
+        }
+        if (intent.hasExtra(EXTRA_SHOW_GPU_LABEL)) {
+            showGpuLabel = intent.getBooleanExtra(EXTRA_SHOW_GPU_LABEL, showGpuLabel)
+        }
+        if (intent.hasExtra(EXTRA_SHOW_SOC_LABEL)) {
+            showSocLabel = intent.getBooleanExtra(EXTRA_SHOW_SOC_LABEL, showSocLabel)
+        }
+        if (intent.hasExtra(EXTRA_SHOW_BAT_LABEL)) {
+            showBatLabel = intent.getBooleanExtra(EXTRA_SHOW_BAT_LABEL, showBatLabel)
+        }
+        if (intent.hasExtra(EXTRA_SHOW_RAM_LABEL)) {
+            showRamLabel = intent.getBooleanExtra(EXTRA_SHOW_RAM_LABEL, showRamLabel)
+        }
+        if (intent.hasExtra(EXTRA_SHOW_SWAP_LABEL)) {
+            showSwapLabel = intent.getBooleanExtra(EXTRA_SHOW_SWAP_LABEL, showSwapLabel)
+        }
         if (intent.hasExtra(EXTRA_USE_ROOT)) {
             val newUseRoot = intent.getBooleanExtra(EXTRA_USE_ROOT, useRoot)
             if (newUseRoot != useRoot) {
@@ -860,17 +928,20 @@ class FpsOverlayService : Service() {
                 tag: String,
                 tagColor: Int,
                 cells: List<Pair<String, Int>>,
-                separator: String? = null
+                separator: String? = null,
+                showTag: Boolean = true
             ) {
-                ssb.append(tag, tagColor, StyleSpan(Typeface.BOLD))
-                if (singleLineOverlay) {
-                    ssb.append("\u00A0")
-                } else {
-                    val tagWidth = overlayView.paint.measureText(tag).toInt()
-                    val gapWidth = (standardHeaderWidth - tagWidth).coerceAtLeast(overlayView.paint.measureText(" ").toInt())
-                    val gapStart = ssb.length
-                    ssb.append(" ")
-                    ssb.setSpan(SpaceSpan(gapWidth), gapStart, ssb.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                if (showTag) {
+                    ssb.append(tag, tagColor, StyleSpan(Typeface.BOLD))
+                    if (singleLineOverlay) {
+                        ssb.append("\u00A0")
+                    } else {
+                        val tagWidth = overlayView.paint.measureText(tag).toInt()
+                        val gapWidth = (standardHeaderWidth - tagWidth).coerceAtLeast(overlayView.paint.measureText(" ").toInt())
+                        val gapStart = ssb.length
+                        ssb.append(" ")
+                        ssb.setSpan(SpaceSpan(gapWidth), gapStart, ssb.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
                 }
                 val spaceBetweenCells = separator ?: (if (singleLineOverlay) " " else "    ")
                 cells.forEachIndexed { index, (value, vColor) ->
@@ -915,7 +986,7 @@ class FpsOverlayService : Service() {
                     val gpuLoadStr = if (gpuLoad >= 0f) "${gpuLoad.roundToInt()}%" else "--%"
                     gpuCells.add(gpuLoadStr to colorVal)
                 }
-                appendRow("GPU", colorGpu, gpuCells)
+                appendRow("GPU", colorGpu, gpuCells, showTag = showGpuLabel)
             }
 
             // 3. CPU row (if CPU temp or CPU load enabled)
@@ -938,7 +1009,7 @@ class FpsOverlayService : Service() {
                     val freqStr = if (singleLineOverlay) "${cpuFreq}MHz" else "$cpuFreq MHz"
                     cpuCells.add(freqStr to colorVal)
                 }
-                appendRow("CPU", colorCpu, cpuCells)
+                appendRow("CPU", colorCpu, cpuCells, showTag = showCpuLabel)
             }
 
             // 4. SoC Temp row (only if SoC temp enabled)
@@ -949,7 +1020,7 @@ class FpsOverlayService : Service() {
                 } else {
                     if (singleLineOverlay) "--°C" else "-- °C"
                 }
-                appendRow("SOC", colorSocTag, listOf(socTempStr to colorVal))
+                appendRow("SOC", colorSocTag, listOf(socTempStr to colorVal), showTag = showSocLabel)
             }
 
             // 5. BAT row (only if battery temp, level, or power enabled)
@@ -974,7 +1045,7 @@ class FpsOverlayService : Service() {
                         batCells.add(powerStr to colorVal)
                     }
                 }
-                appendRow("BAT", colorBat, batCells)
+                appendRow("BAT", colorBat, batCells, showTag = showBatLabel)
             }
 
             // 6. RAM row (only if RAM overlay enabled)
@@ -993,27 +1064,29 @@ class FpsOverlayService : Service() {
                 newLine()
                 if (singleLineOverlay) {
                     if (showAvailableRam && showUsedRam) {
-                        appendRow("RAM", colorRam, listOf(availStr to colorVal, usedStr to colorVal), separator = " | ")
+                        appendRow("RAM", colorRam, listOf(availStr to colorVal, usedStr to colorVal), separator = " | ", showTag = showRamLabel)
                     } else if (showAvailableRam) {
-                        appendRow("RAM", colorRam, listOf(availStr to colorVal))
+                        appendRow("RAM", colorRam, listOf(availStr to colorVal), showTag = showRamLabel)
                     } else if (showUsedRam) {
-                        appendRow("RAM", colorRam, listOf(usedStr to colorVal))
+                        appendRow("RAM", colorRam, listOf(usedStr to colorVal), showTag = showRamLabel)
                     }
                 } else {
                     if (showAvailableRam && showUsedRam) {
                         // Line 1: appendRow handles exact alignment to standardHeaderWidth
-                        appendRow("RAM", colorRam, listOf(availStr to colorVal))
+                        appendRow("RAM", colorRam, listOf(availStr to colorVal), showTag = showRamLabel)
 
-                        // Line 2: \n + SpaceSpan(standardHeaderWidth) + usedStr
+                        // Line 2: \n + optional SpaceSpan(standardHeaderWidth) + usedStr
                         ssb.append("\n")
-                        val indentStart = ssb.length
-                        ssb.append(" ")
-                        ssb.setSpan(SpaceSpan(standardHeaderWidth), indentStart, ssb.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        if (showRamLabel) {
+                            val indentStart = ssb.length
+                            ssb.append(" ")
+                            ssb.setSpan(SpaceSpan(standardHeaderWidth), indentStart, ssb.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        }
                         ssb.append(usedStr, colorVal, StyleSpan(Typeface.BOLD))
                     } else if (showAvailableRam) {
-                        appendRow("RAM", colorRam, listOf(availStr to colorVal))
+                        appendRow("RAM", colorRam, listOf(availStr to colorVal), showTag = showRamLabel)
                     } else if (showUsedRam) {
-                        appendRow("RAM", colorRam, listOf(usedStr to colorVal))
+                        appendRow("RAM", colorRam, listOf(usedStr to colorVal), showTag = showRamLabel)
                     }
                 }
             }
@@ -1026,23 +1099,28 @@ class FpsOverlayService : Service() {
                     if (ramUnit == RamUnit.MB) "0 MB (0%)" else "0.0 GB (0%)"
                 }
                 newLine()
-                appendRow("SWP", colorSwap, listOf(swapStr to colorVal))
+                appendRow("SWP", colorSwap, listOf(swapStr to colorVal), showTag = showSwapLabel)
             }
 
             // 8. FPS row (only shown if showFps)
             if (showFps) {
                 newLine()
-                val fpsStr = "$fps FPS"
+                val fpsStr = if (showFpsLabel) "$fps FPS" else "$fps"
                 val fpsColor = if (textColor == OverlaySettings.AUTO_COLOR) colorVal else fpsValueColor
                 val fpsCells = mutableListOf(fpsStr to fpsColor)
                 if (hasApi && detectedGraphicsApi != GraphicsApi.UNKNOWN) {
                     fpsCells.add(detectedGraphicsApi.shortLabel to colorApi)
                 }
                 if (hasMs && fps > 0) {
-                    val msStr = if (singleLineOverlay) "${(1000f / fps).roundToInt()}ms" else "${(1000f / fps).roundToInt()} ms"
+                    val msVal = (1000f / fps).roundToInt()
+                    val msStr = if (showMsLabel) {
+                        if (singleLineOverlay) "${msVal}ms" else "$msVal ms"
+                    } else {
+                        "$msVal"
+                    }
                     fpsCells.add(msStr to colorVal)
                 }
-                appendRow("FPS", colorFps, fpsCells)
+                appendRow("FPS", colorFps, fpsCells, showTag = showFpsLabel)
             }
 
             if (ssb.isEmpty()) {
@@ -1080,7 +1158,9 @@ class FpsOverlayService : Service() {
 
         if (showFps) {
             // === Performance Group (FPS, Graphics API, Frame Time) ===
-            ssb.append("FPS ", labelColor, StyleSpan(Typeface.BOLD))
+            if (showFpsLabel) {
+                ssb.append("FPS ", labelColor, StyleSpan(Typeface.BOLD))
+            }
             ssb.append("$fps", fpsValueColor, StyleSpan(Typeface.BOLD))
 
             // Graphics API tag (when using SurfaceFlinger provider and option enabled)
@@ -1097,7 +1177,9 @@ class FpsOverlayService : Service() {
             // MS segment
             if (hasMs) {
                 ssb.append("  |  ", Color.GRAY)
-                ssb.append("MS ", labelColor, StyleSpan(Typeface.BOLD))
+                if (showMsLabel) {
+                    ssb.append("MS ", labelColor, StyleSpan(Typeface.BOLD))
+                }
                 ssb.append("${(1000f / fps).roundToInt()}", valueColor, StyleSpan(Typeface.BOLD))
             }
         }
@@ -1109,11 +1191,13 @@ class FpsOverlayService : Service() {
             }
             var isFirstThermalOnLine = if (showFps) useNextLine else true
             val tagSpace = if (singleLineOverlay) "\u00A0" else " "
-            fun appendThermal(tag: String, value: String) {
+            fun appendThermal(tag: String, value: String, showTag: Boolean = true) {
                 if (!isFirstThermalOnLine) {
                     ssb.append("  |  ", Color.GRAY)
                 }
-                ssb.append("$tag$tagSpace", labelColor, StyleSpan(Typeface.BOLD))
+                if (showTag) {
+                    ssb.append("$tag$tagSpace", labelColor, StyleSpan(Typeface.BOLD))
+                }
                 ssb.append(value, valueColor, StyleSpan(Typeface.BOLD))
                 isFirstThermalOnLine = false
             }
@@ -1128,7 +1212,7 @@ class FpsOverlayService : Service() {
                     hasCpuLoad -> if (cpuLoad >= 0f) "${cpuLoad.roundToInt()}%" else "--%"
                     else -> if (cpuTemp > 0f) "${cpuTemp}°C" else "--°C"
                 }
-                appendThermal("CPU", cpuDisplay)
+                appendThermal("CPU", cpuDisplay, showCpuLabel)
             }
             if (hasGpu || hasGpuLoad) {
                 val gpuDisplay = when {
@@ -1140,11 +1224,11 @@ class FpsOverlayService : Service() {
                     hasGpuLoad -> if (gpuLoad >= 0f) "${gpuLoad.roundToInt()}%" else "--%"
                     else -> if (gpuTemp > 0f) "${gpuTemp}°C" else "--°C"
                 }
-                appendThermal("GPU", gpuDisplay)
+                appendThermal("GPU", gpuDisplay, showGpuLabel)
             }
             if (hasSoc) {
                 val socDisplay = if (socTemp > 0f) "${socTemp}°C" else "--°C"
-                appendThermal("SOC", socDisplay)
+                appendThermal("SOC", socDisplay, showSocLabel)
             }
             val powerSuffix = if (hasBattPower) {
                 val p = batteryMonitor?.getPowerText(singleLineOverlay, showBatteryCurrent)
@@ -1155,15 +1239,15 @@ class FpsOverlayService : Service() {
                 val levelDisplay = if (batteryLevel >= 0) "${batteryLevel}%" else "--%"
                 val tempDisplay = if (batteryTemp > 0f) "${batteryTemp}°C" else "--°C"
                 val valueSep = if (singleLineOverlay) "\u00A0" else " "
-                appendThermal("BAT", "$tempDisplay$valueSep($levelDisplay)$powerSuffix")
+                appendThermal("BAT", "$tempDisplay$valueSep($levelDisplay)$powerSuffix", showBatLabel)
             } else if (hasBatt) {
-                appendThermal("BATT", "${batteryTemp}°C$powerSuffix")
+                appendThermal("BATT", "${batteryTemp}°C$powerSuffix", showBatLabel)
             } else if (hasBattLevel) {
                 val levelDisplay = if (batteryLevel >= 0) "${batteryLevel}%" else "--%"
-                appendThermal("BAT", "$levelDisplay$powerSuffix")
+                appendThermal("BAT", "$levelDisplay$powerSuffix", showBatLabel)
             } else if (hasBattPower) {
                 val p = batteryMonitor?.getPowerText(singleLineOverlay, showBatteryCurrent) ?: "--W"
-                appendThermal("BAT", p)
+                appendThermal("BAT", p, showBatLabel)
             }
         }
 
@@ -1191,27 +1275,37 @@ class FpsOverlayService : Service() {
 
             if (showAvailableRam && showUsedRam) {
                 if (singleLineOverlay) {
-                    ssb.append("RAM:\u00A0", labelColor, StyleSpan(Typeface.BOLD))
+                    if (showRamLabel) {
+                        ssb.append("RAM:\u00A0", labelColor, StyleSpan(Typeface.BOLD))
+                    }
                     ssb.append(availStr, valueColor, StyleSpan(Typeface.BOLD))
                     ssb.append(" | ", Color.GRAY)
                     ssb.append(usedStr, valueColor, StyleSpan(Typeface.BOLD))
                 } else {
-                    ssb.append("RAM: ", labelColor, StyleSpan(Typeface.BOLD))
+                    if (showRamLabel) {
+                        ssb.append("RAM: ", labelColor, StyleSpan(Typeface.BOLD))
+                    }
                     ssb.append(availStr, valueColor, StyleSpan(Typeface.BOLD))
                     ssb.append("\n")
-                    val indentStart = ssb.length
-                    ssb.append(" ")
-                    val prefixWidth = overlayView.paint.measureText("RAM: ").toInt()
-                    ssb.setSpan(SpaceSpan(prefixWidth), indentStart, ssb.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    if (showRamLabel) {
+                        val indentStart = ssb.length
+                        ssb.append(" ")
+                        val prefixWidth = overlayView.paint.measureText("RAM: ").toInt()
+                        ssb.setSpan(SpaceSpan(prefixWidth), indentStart, ssb.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
                     ssb.append(usedStr, valueColor, StyleSpan(Typeface.BOLD))
                 }
             } else if (showAvailableRam) {
-                val ramTagSpace = if (singleLineOverlay) "\u00A0" else " "
-                ssb.append("RAM:$ramTagSpace", labelColor, StyleSpan(Typeface.BOLD))
+                if (showRamLabel) {
+                    val ramTagSpace = if (singleLineOverlay) "\u00A0" else " "
+                    ssb.append("RAM:$ramTagSpace", labelColor, StyleSpan(Typeface.BOLD))
+                }
                 ssb.append(availStr, valueColor, StyleSpan(Typeface.BOLD))
             } else if (showUsedRam) {
-                val ramTagSpace = if (singleLineOverlay) "\u00A0" else " "
-                ssb.append("RAM:$ramTagSpace", labelColor, StyleSpan(Typeface.BOLD))
+                if (showRamLabel) {
+                    val ramTagSpace = if (singleLineOverlay) "\u00A0" else " "
+                    ssb.append("RAM:$ramTagSpace", labelColor, StyleSpan(Typeface.BOLD))
+                }
                 ssb.append(usedStr, valueColor, StyleSpan(Typeface.BOLD))
             }
         }
@@ -1232,8 +1326,10 @@ class FpsOverlayService : Service() {
                 if (ramUnit == RamUnit.MB) "0 MB (0%)" else "0.0 GB (0%)"
             }
 
-            val swapTagSpace = if (singleLineOverlay) "\u00A0" else " "
-            ssb.append("SWP:$swapTagSpace", labelColor, StyleSpan(Typeface.BOLD))
+            if (showSwapLabel) {
+                val swapTagSpace = if (singleLineOverlay) "\u00A0" else " "
+                ssb.append("SWP:$swapTagSpace", labelColor, StyleSpan(Typeface.BOLD))
+            }
             ssb.append(swapStr, valueColor, StyleSpan(Typeface.BOLD))
         }
 
@@ -1840,6 +1936,7 @@ class FpsOverlayService : Service() {
         }
         floatingToggleButton?.hide()
         floatingToggleButton = null
+        ShellHelper.closePersistentShell()
 
         FpsTileService.updateTile(this)
     }

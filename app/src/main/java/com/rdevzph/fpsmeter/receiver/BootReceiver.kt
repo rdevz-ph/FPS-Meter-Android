@@ -71,6 +71,14 @@ class BootReceiver : BroadcastReceiver() {
                     putExtra(FpsOverlayService.EXTRA_SINGLE_LINE_OVERLAY, settings.singleLineOverlay)
                     putExtra(FpsOverlayService.EXTRA_OVERLAY_STYLE, settings.overlayStyle.name)
                     putExtra(FpsOverlayService.EXTRA_SHOW_SOC_NAME, settings.showSocName)
+                    putExtra(FpsOverlayService.EXTRA_SHOW_FPS_LABEL, settings.showFpsLabel)
+                    putExtra(FpsOverlayService.EXTRA_SHOW_MS_LABEL, settings.showMsLabel)
+                    putExtra(FpsOverlayService.EXTRA_SHOW_CPU_LABEL, settings.showCpuLabel)
+                    putExtra(FpsOverlayService.EXTRA_SHOW_GPU_LABEL, settings.showGpuLabel)
+                    putExtra(FpsOverlayService.EXTRA_SHOW_SOC_LABEL, settings.showSocLabel)
+                    putExtra(FpsOverlayService.EXTRA_SHOW_BAT_LABEL, settings.showBatLabel)
+                    putExtra(FpsOverlayService.EXTRA_SHOW_RAM_LABEL, settings.showRamLabel)
+                    putExtra(FpsOverlayService.EXTRA_SHOW_SWAP_LABEL, settings.showSwapLabel)
                 }
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

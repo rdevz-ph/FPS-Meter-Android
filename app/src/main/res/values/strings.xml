@@ -460,4 +460,8 @@
     <string name="quick_setup_skip">Skip for Now</string>
     <string name="quick_setup_banner_title">Finish Quick Setup</string>
     <string name="quick_setup_banner_desc">%1$d of %2$d core permissions ready. Tap to configure.</string>
+
+    <!-- Metric Labels -->
+    <string name="metric_labels_title">Metric Labels</string>
+    <string name="metric_labels_desc">Toggle individual labels (e.g. show 60 instead of FPS 60)</string>
 </resources>
