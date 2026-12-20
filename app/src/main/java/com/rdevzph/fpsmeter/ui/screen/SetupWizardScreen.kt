@@ -109,6 +109,7 @@ fun SetupWizardScreen(
     shizukuGranted: Boolean,
     isRootAvailable: Boolean,
     isRootActive: Boolean,
+    showBackButton: Boolean = true,
     onGrantOverlayViaShizuku: () -> Unit,
     onEnableAccessibilityViaShizuku: () -> Unit,
     onRequestShizukuPermission: () -> Unit,
@@ -155,7 +156,7 @@ fun SetupWizardScreen(
         }
     }
 
-    BackHandler(onBack = onDone)
+    BackHandler(enabled = showBackButton, onBack = onDone)
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -178,11 +179,13 @@ fun SetupWizardScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onDone) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.common_back)
-                        )
+                    if (showBackButton) {
+                        IconButton(onClick = onDone) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.common_back)
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(

@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -174,43 +175,73 @@ fun AboutDialog(
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    stringResource(R.string.about_core_capabilities),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(8.dp))
+                var coreCapabilitiesExpanded by remember { mutableStateOf(false) }
 
-                AboutFeatureItem(
-                    title = stringResource(R.string.about_feature1_title),
-                    desc = stringResource(R.string.about_feature1_desc)
-                )
-                AboutFeatureItem(
-                    title = stringResource(R.string.about_feature2_title),
-                    desc = stringResource(R.string.about_feature2_desc)
-                )
-                AboutFeatureItem(
-                    title = stringResource(R.string.about_feature3_title),
-                    desc = stringResource(R.string.about_feature3_desc)
-                )
-                AboutFeatureItem(
-                    title = stringResource(R.string.about_feature4_title),
-                    desc = stringResource(R.string.about_feature4_desc)
-                )
-                AboutFeatureItem(
-                    title = stringResource(R.string.about_feature5_title),
-                    desc = stringResource(R.string.about_feature5_desc)
-                )
-                AboutFeatureItem(
-                    title = stringResource(R.string.about_feature6_title),
-                    desc = stringResource(R.string.about_feature6_desc)
-                )
-                AboutFeatureItem(
-                    title = stringResource(R.string.about_feature7_title),
-                    desc = stringResource(R.string.about_feature7_desc)
-                )
+                Spacer(Modifier.height(14.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { coreCapabilitiesExpanded = !coreCapabilitiesExpanded }
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                stringResource(R.string.about_core_capabilities),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Icon(
+                                imageVector = if (coreCapabilitiesExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        AnimatedVisibility(visible = coreCapabilitiesExpanded) {
+                            Column(modifier = Modifier.padding(top = 8.dp)) {
+                                AboutFeatureItem(
+                                    title = stringResource(R.string.about_feature1_title),
+                                    desc = stringResource(R.string.about_feature1_desc)
+                                )
+                                AboutFeatureItem(
+                                    title = stringResource(R.string.about_feature2_title),
+                                    desc = stringResource(R.string.about_feature2_desc)
+                                )
+                                AboutFeatureItem(
+                                    title = stringResource(R.string.about_feature3_title),
+                                    desc = stringResource(R.string.about_feature3_desc)
+                                )
+                                AboutFeatureItem(
+                                    title = stringResource(R.string.about_feature4_title),
+                                    desc = stringResource(R.string.about_feature4_desc)
+                                )
+                                AboutFeatureItem(
+                                    title = stringResource(R.string.about_feature5_title),
+                                    desc = stringResource(R.string.about_feature5_desc)
+                                )
+                                AboutFeatureItem(
+                                    title = stringResource(R.string.about_feature6_title),
+                                    desc = stringResource(R.string.about_feature6_desc)
+                                )
+                                AboutFeatureItem(
+                                    title = stringResource(R.string.about_feature7_title),
+                                    desc = stringResource(R.string.about_feature7_desc)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+                InfoCard()
             }
         },
         confirmButton = {

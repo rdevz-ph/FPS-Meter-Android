@@ -7,7 +7,7 @@
 - Fixed the Game Analytics graph touch scrubber and sorted combined sessions chronologically from oldest to newest ([#72](https://github.com/rdevz-ph/FPS-Meter-Android/issues/72)).
 - Fixed double-tapping the overlay stats stopping after hiding the floating bubble from the bubble menu and reopening the overlay from the notification ([#70](https://github.com/rdevz-ph/FPS-Meter-Android/issues/70)).
 - Fixed foreground service timeout crashes (`ForegroundServiceDidNotStartInTimeException`) when updating live overlay settings or starting from background triggers ([#77](https://github.com/rdevz-ph/FPS-Meter-Android/issues/77), [#93](https://github.com/rdevz-ph/FPS-Meter-Android/issues/93), [#94](https://github.com/rdevz-ph/FPS-Meter-Android/issues/94)).
-- Fixed Shizuku `BinderProxyMapSizeException` crashes during long sessions by reusing a single persistent Shizuku shell process ([#95](https://github.com/rdevz-ph/FPS-Meter-Android/issues/95)).
+- ~~Fixed Shizuku `BinderProxyMapSizeException` crashes during long sessions by reusing a single persistent Shizuku shell process ([#95](https://github.com/rdevz-ph/FPS-Meter-Android/issues/95)).~~ (current fix didn't work, I will release a new version to fix this)
 - Fixed `ActivityNotFoundException` crashes when opening external links on devices without a default browser ([#91](https://github.com/rdevz-ph/FPS-Meter-Android/issues/91)).
 
 For the complete release history, see [CHANGELOG.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/CHANGELOG.md). For known Android system behaviors and limitations, see [KNOWN_ISSUES_AND_LIMITATIONS.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/KNOWN_ISSUES_AND_LIMITATIONS.md).

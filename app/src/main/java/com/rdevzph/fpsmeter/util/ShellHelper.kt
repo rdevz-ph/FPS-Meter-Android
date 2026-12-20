@@ -360,7 +360,9 @@ object ShellHelper {
 
     private val shizukuLock = Any()
     private val commandCounter = AtomicLong(0L)
-    private var shizukuShellProcess: Process? = null
+    private val shellSpawnCounter = AtomicLong(0L)
+    @Suppress("DEPRECATION")
+    private var shizukuShellProcess: rikka.shizuku.ShizukuRemoteProcess? = null
     private var shizukuWriter: BufferedWriter? = null
     private var shizukuReader: BufferedReader? = null
 
@@ -376,22 +378,17 @@ object ShellHelper {
     private fun closePersistentShellLocked() {
         try { shizukuWriter?.close() } catch (_: Exception) {}
         try { shizukuReader?.close() } catch (_: Exception) {}
-        try { shizukuShellProcess?.errorStream?.close() } catch (_: Exception) {}
-        try { shizukuShellProcess?.inputStream?.close() } catch (_: Exception) {}
-        try { shizukuShellProcess?.outputStream?.close() } catch (_: Exception) {}
         try { shizukuShellProcess?.destroy() } catch (_: Exception) {}
         shizukuWriter = null
         shizukuReader = null
         shizukuShellProcess = null
     }
 
-    private fun isProcessAlive(process: Process?): Boolean {
+    @Suppress("DEPRECATION")
+    private fun isShizukuProcessAlive(process: rikka.shizuku.ShizukuRemoteProcess?): Boolean {
         if (process == null) return false
         return try {
-            process.exitValue()
-            false
-        } catch (_: IllegalThreadStateException) {
-            true
+            process.alive()
         } catch (_: Exception) {
             false
         }
@@ -399,11 +396,13 @@ object ShellHelper {
 
     @Suppress("DEPRECATION")
     private fun ensureShizukuShellLocked(): Boolean {
-        if (isProcessAlive(shizukuShellProcess) && shizukuWriter != null && shizukuReader != null) {
+        if (isShizukuProcessAlive(shizukuShellProcess) && shizukuWriter != null && shizukuReader != null) {
             return true
         }
         closePersistentShellLocked()
         return try {
+            val spawnId = shellSpawnCounter.incrementAndGet()
+            Log.d(TAG, "Starting persistent Shizuku shell (#$spawnId)")
             val process = rikka.shizuku.Shizuku.newProcess(arrayOf("sh"), null, null)
             val writer = BufferedWriter(OutputStreamWriter(process.outputStream))
             val reader = BufferedReader(InputStreamReader(process.inputStream))
