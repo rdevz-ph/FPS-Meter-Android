@@ -1,5 +1,11 @@
 // External changelogs data source (preserves index.html cleanliness and file:// offline support)
-window.CHANGELOGS_TEXT = `## Version 4.1 | Latest Release | December 19, 2026
+window.CHANGELOGS_TEXT = `## Version 4.2 | Latest Release | December 21, 2026
+- Fixed Shizuku BinderProxyMapSizeException crashes during long sessions by properly reusing a single persistent shell process without leaking Binder proxies (#96).
+- Fixed the top-left back button showing on the Quick Setup screen during first launch while keeping it visible when opened manually.
+- Moved the Check for Updates, Official Website, and Developer cards from the Meter tab into a Check for Updates dialog in the top-right overflow menu.
+- Moved the How it works card from the Meter tab into the About dialog and made the Core Capabilities section collapsible.
+
+## Version 4.1 | December 19, 2026
 - Added a Quick Setup wizard screen and unrestricted background usage permission request to configure all required and optional permissions in one place.
 - Added Metric Labels toggles (global switch plus individual FPS, MS, CPU, GPU, SOC, BAT, RAM, and SWP chips) to hide labels on Pill and RTSS overlays (#92).
 - Added a collapsible Chart Settings section to toggle recorded and graphed metrics, plus Power (W) and CPU/GPU Load (%) recording, chart curves, CSV export, and long-press multi-session selection (#72).

@@ -1,14 +1,10 @@
-# FPS Meter Android v4.1
+# FPS Meter Android v4.2
 
 ### What's Changed
-- Added a Quick Setup wizard screen and unrestricted background usage permission request so you can configure all required and optional permissions in one place.
-- Added Metric Labels toggles (a global switch plus individual FPS, MS, CPU, GPU, SOC, BAT, RAM, and SWP chips) to hide metric labels on both the Pill and RTSS overlays ([#92](https://github.com/rdevz-ph/FPS-Meter-Android/issues/92)).
-- Added a collapsible Chart Settings section on the Meter tab and in Game Analytics to choose which metrics are recorded and shown on the chart, along with Power (W), CPU Load (%), and GPU Load (%) logging, chart curves, CSV export, and long-press multi-session selection ([#72](https://github.com/rdevz-ph/FPS-Meter-Android/issues/72)).
-- Fixed the Game Analytics graph touch scrubber and sorted combined sessions chronologically from oldest to newest ([#72](https://github.com/rdevz-ph/FPS-Meter-Android/issues/72)).
-- Fixed double-tapping the overlay stats stopping after hiding the floating bubble from the bubble menu and reopening the overlay from the notification ([#70](https://github.com/rdevz-ph/FPS-Meter-Android/issues/70)).
-- Fixed foreground service timeout crashes (`ForegroundServiceDidNotStartInTimeException`) when updating live overlay settings or starting from background triggers ([#77](https://github.com/rdevz-ph/FPS-Meter-Android/issues/77), [#93](https://github.com/rdevz-ph/FPS-Meter-Android/issues/93), [#94](https://github.com/rdevz-ph/FPS-Meter-Android/issues/94)).
-- ~~Fixed Shizuku `BinderProxyMapSizeException` crashes during long sessions by reusing a single persistent Shizuku shell process ([#95](https://github.com/rdevz-ph/FPS-Meter-Android/issues/95)).~~ (current fix didn't work, I will release a new version to fix this)
-- Fixed `ActivityNotFoundException` crashes when opening external links on devices without a default browser ([#91](https://github.com/rdevz-ph/FPS-Meter-Android/issues/91)).
+- Fixed Shizuku `BinderProxyMapSizeException` crashes during long sessions by checking the Shizuku process with `alive()` so a single persistent shell process is actually reused without leaking Binder proxies ([#96](https://github.com/rdevz-ph/FPS-Meter-Android/issues/96)).
+- Fixed the top-left back button showing on the Quick Setup screen during first launch while keeping it visible when opened manually.
+- Moved the Check for Updates, Official Website, and Developer cards from the Meter tab into a Check for Updates dialog in the top-right overflow menu.
+- Moved the How it works card from the Meter tab into the About dialog and made the Core Capabilities section collapsible.
 
 For the complete release history, see [CHANGELOG.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/CHANGELOG.md). For known Android system behaviors and limitations, see [KNOWN_ISSUES_AND_LIMITATIONS.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/KNOWN_ISSUES_AND_LIMITATIONS.md).
 

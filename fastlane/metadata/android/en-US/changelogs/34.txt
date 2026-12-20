@@ -1,0 +1,4 @@
+- Fixed Shizuku BinderProxyMapSizeException crashes during long sessions by properly reusing a single persistent shell process.
+- Hid the top-left back button on the Quick Setup screen during first launch.
+- Moved Check for Updates, Official Website, and Developer cards into a Check for Updates dialog in the top-right overflow menu.
+- Moved the How it works card into the About dialog and made Core Capabilities collapsible.

@@ -4,6 +4,18 @@ All notable changes to the FPS Meter project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v4.2] - 2026-12-21
+
+### Changed
+- Moved the Check for Updates, Official Website, and Developer cards from the Meter tab into a Check for Updates dialog in the top-right overflow menu.
+- Moved the How it works card from the Meter tab into the About dialog and made the Core Capabilities section collapsible.
+
+### Fixed
+- Fixed Shizuku `BinderProxyMapSizeException` crashes during long sessions by checking the Shizuku process with `alive()` so a single persistent shell process is actually reused without leaking Binder proxies ([#96](https://github.com/rdevz-ph/FPS-Meter-Android/issues/96)).
+- Fixed the top-left back button showing on the Quick Setup screen during first launch while keeping it visible when opened manually.
+
+---
+
 ## [v4.1] - 2026-12-19
 
 ### Added
@@ -423,6 +435,7 @@ Requested in [#47](https://github.com/rdevz-ph/FPS-Meter-Android/issues/47).
 
 ---
 
+[v4.2]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.2
 [v4.1]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.1
 [v4.0]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.0
 [v3.9]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v3.9
