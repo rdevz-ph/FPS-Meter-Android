@@ -423,24 +423,27 @@ class FpsOverlayService : Service() {
     private fun getActiveGamePackage(): String? {
         val recorded = FpsRecordingManager.getActivePackage()
         if (recorded != null) return recorded
-        val lastRec = FpsRecordingManager.getLastRecordedPackage()
-        if (lastRec != null && lastRec != packageName) return lastRec
         val sfPkg = surfaceFlingerFpsMonitor?.getCurrentForegroundPackage()
         if (sfPkg != null && sfPkg != packageName) return sfPkg
         val choreoPkg = choreoForegroundPkg
         if (choreoPkg != null && choreoPkg != packageName) return choreoPkg
         val accPkg = FpsAccessibilityService.currentForegroundPackage
         if (accPkg != null && accPkg != packageName) return accPkg
-        return lastDetectedPackage?.takeIf { it != packageName }
+        val lastDetected = lastDetectedPackage?.takeIf { it != packageName }
+        if (lastDetected != null) return lastDetected
+        val lastRec = FpsRecordingManager.getLastRecordedPackage()
+        if (lastRec != null && lastRec != packageName) return lastRec
+        return null
     }
 
     private fun getActiveGameName(): String {
         val recordedName = FpsRecordingManager.getActiveAppName()
         if (recordedName.isNotEmpty()) return recordedName
+        val pkg = getActiveGamePackage()
+        if (pkg != null) return getAppNameForPackage(pkg)
         val lastRecName = FpsRecordingManager.getLastRecordedAppName()
         if (lastRecName.isNotEmpty()) return lastRecName
-        val pkg = getActiveGamePackage() ?: return getString(R.string.no_active_game)
-        return getAppNameForPackage(pkg)
+        return getString(R.string.no_active_game)
     }
 
     private fun isGameRecordingConfigured(): Boolean {
