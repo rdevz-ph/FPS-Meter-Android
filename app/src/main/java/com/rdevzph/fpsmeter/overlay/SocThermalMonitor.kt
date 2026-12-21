@@ -15,7 +15,8 @@ import kotlin.math.roundToInt
 data class ThermalSnapshot(
     val soc: Float?,
     val cpu: Float?,
-    val gpu: Float?
+    val gpu: Float?,
+    val npu: Float? = null
 )
 
 /**
@@ -25,7 +26,8 @@ data class ThermalSnapshot(
 class SocThermalMonitor(
     private val onSnapshotUpdate: (snapshot: ThermalSnapshot) -> Unit = {},
     private val onUnavailable: () -> Unit = {},
-    private var useRoot: Boolean = false
+    private var useRoot: Boolean = false,
+    private var wantNpu: Boolean = false
 ) {
     companion object {
         private const val TAG = "SocThermalMonitor"
@@ -35,6 +37,10 @@ class SocThermalMonitor(
         // Temperature{mValue=42.5, mType=0, mName=cpu0-gold-usr, mStatus=0}
         private val THERMAL_SERVICE_PATTERN = Pattern.compile(
             """Temperature\{mValue=([0-9.]+),\s*mType=(\d+),\s*mName=([^,}]+)(?:,\s*mStatus=(\d+))?"""
+        )
+
+        private val NPU_SENSOR_PATTERN = Pattern.compile(
+            """(^|[-_0-9])(npu|nsp|nspss|apu|apusys|mdla|tpu)($|[-_0-9])"""
         )
 
         // Type constants from android.os.Temperature
@@ -53,6 +59,10 @@ class SocThermalMonitor(
 
     fun setUseRoot(enabled: Boolean) {
         useRoot = enabled
+    }
+
+    fun setWantNpu(enabled: Boolean) {
+        wantNpu = enabled
     }
 
     private fun isPrivilegedReady(): Boolean {
@@ -80,11 +90,12 @@ class SocThermalMonitor(
                     }
 
                     val snapshot = readThermalSnapshot()
-                    if (snapshot != null && (snapshot.soc != null || snapshot.cpu != null || snapshot.gpu != null)) {
+                    if (snapshot != null && (snapshot.soc != null || snapshot.cpu != null || snapshot.gpu != null || snapshot.npu != null)) {
                         val roundedSnapshot = ThermalSnapshot(
                             soc = roundTemp(snapshot.soc),
                             cpu = roundTemp(snapshot.cpu),
-                            gpu = roundTemp(snapshot.gpu)
+                            gpu = roundTemp(snapshot.gpu),
+                            npu = roundTemp(snapshot.npu)
                         )
                         withContext(Dispatchers.Main) { onSnapshotUpdate(roundedSnapshot) }
                     } else {
@@ -127,19 +138,21 @@ class SocThermalMonitor(
 
         val combinedCpu = hal.cpu ?: sysfs.cpu
         val combinedGpu = hal.gpu ?: sysfs.gpu
+        val combinedNpu = hal.npu ?: sysfs.npu
         val rawSoc = maxOfNotNull(hal.soc, sysfs.soc)
         val combinedSoc = maxOfNotNull(rawSoc, maxOfNotNull(combinedCpu, combinedGpu))
 
-        if (combinedSoc == null && combinedCpu == null && combinedGpu == null) return null
+        if (combinedSoc == null && combinedCpu == null && combinedGpu == null && combinedNpu == null) return null
         return ThermalSnapshot(
             soc = combinedSoc,
             cpu = combinedCpu,
-            gpu = combinedGpu
+            gpu = combinedGpu,
+            npu = combinedNpu
         )
     }
 
     /**
-     * Attempts to read SoC / CPU / GPU temperatures first via dumpsys thermalservice,
+     * Attempts to read SoC / CPU / GPU / NPU temperatures first via dumpsys thermalservice,
      * falling back or supplementing via /sys/class/thermal/thermal_zone* if necessary.
      */
     internal fun readThermalSnapshot(): ThermalSnapshot? {
@@ -151,8 +164,9 @@ class SocThermalMonitor(
             null
         }
 
-        // If HAL provided both CPU and GPU, return immediately without extra shell execution
-        if (parsedFromHal != null && parsedFromHal.cpu != null && parsedFromHal.gpu != null) {
+        // If HAL provided CPU, GPU, and NPU (when requested), return immediately without extra shell execution
+        val hasRequiredNpu = !wantNpu || parsedFromHal?.npu != null
+        if (parsedFromHal != null && parsedFromHal.cpu != null && parsedFromHal.gpu != null && hasRequiredNpu) {
             return parsedFromHal
         }
 
@@ -183,6 +197,7 @@ class SocThermalMonitor(
         val unifiedSocTemps = mutableListOf<Float>()
         val cpuTemps = mutableListOf<Float>()
         val gpuTemps = mutableListOf<Float>()
+        val npuTemps = mutableListOf<Float>()
 
         while (matcher.find()) {
             try {
@@ -197,11 +212,13 @@ class SocThermalMonitor(
                 if (type == TYPE_BATTERY || type == TYPE_SKIN || type == TYPE_BCL_PERCENTAGE) continue
                 if (isExcludedZone(name)) continue
 
-                // Classify by CPU, GPU, or unified SoC sensors
+                // Classify by CPU, GPU, NPU, or unified SoC sensors
                 if (type == TYPE_CPU || isCpuCoreSensor(name)) {
                     cpuTemps.add(value)
                 } else if (type == TYPE_GPU || isGpuSensor(name)) {
                     gpuTemps.add(value)
+                } else if (type == TYPE_NPU || isNpuSensor(name)) {
+                    npuTemps.add(value)
                 } else if (isUnifiedSocSensor(name, type)) {
                     unifiedSocTemps.add(value)
                 }
@@ -212,12 +229,13 @@ class SocThermalMonitor(
 
         val cpuMax = cpuTemps.maxOrNull()
         val gpuMax = gpuTemps.maxOrNull()
+        val npuMax = npuTemps.maxOrNull()
         val allSocTemps = unifiedSocTemps + cpuTemps + gpuTemps
         val socMax = allSocTemps.maxOrNull()
 
-        if (socMax == null && cpuMax == null && gpuMax == null) return null
+        if (socMax == null && cpuMax == null && gpuMax == null && npuMax == null) return null
         val effectiveCpu = cpuMax ?: if (gpuMax == null) socMax else null
-        return ThermalSnapshot(soc = socMax, cpu = effectiveCpu, gpu = gpuMax)
+        return ThermalSnapshot(soc = socMax, cpu = effectiveCpu, gpu = gpuMax, npu = npuMax)
     }
 
     internal fun parseThermalServiceOutput(output: String): Float? {
@@ -228,6 +246,7 @@ class SocThermalMonitor(
         val unifiedTemps = mutableListOf<Float>()
         val cpuTemps = mutableListOf<Float>()
         val gpuTemps = mutableListOf<Float>()
+        val npuTemps = mutableListOf<Float>()
         val otherValidTemps = mutableListOf<Float>()
 
         output.lineSequence().forEach { line ->
@@ -242,6 +261,7 @@ class SocThermalMonitor(
                         when {
                             isCpuCoreSensor(type) -> cpuTemps.add(normalized)
                             isGpuSensor(type) -> gpuTemps.add(normalized)
+                            isNpuSensor(type) -> npuTemps.add(normalized)
                             isUnifiedSocSensor(type, -1) -> unifiedTemps.add(normalized)
                             else -> otherValidTemps.add(normalized)
                         }
@@ -252,12 +272,13 @@ class SocThermalMonitor(
 
         val cpuMax = cpuTemps.maxOrNull()
         val gpuMax = gpuTemps.maxOrNull()
+        val npuMax = npuTemps.maxOrNull()
         val allSocTemps = unifiedTemps + cpuTemps + gpuTemps
         val socMax = allSocTemps.maxOrNull() ?: otherValidTemps.maxOrNull()
 
-        if (socMax == null && cpuMax == null && gpuMax == null) return null
+        if (socMax == null && cpuMax == null && gpuMax == null && npuMax == null) return null
         val effectiveCpu = cpuMax ?: if (gpuMax == null) socMax else null
-        return ThermalSnapshot(soc = socMax, cpu = effectiveCpu, gpu = gpuMax)
+        return ThermalSnapshot(soc = socMax, cpu = effectiveCpu, gpu = gpuMax, npu = npuMax)
     }
 
     internal fun parseSysfsThermalOutput(output: String): Float? {
@@ -299,14 +320,14 @@ class SocThermalMonitor(
     internal fun isValidSocZoneType(type: String): Boolean {
         if (isExcludedZone(type)) return false
 
-        // Include CPU/SoC/AP/GPU indicators across Qualcomm, MediaTek, Exynos, Tensor
+        // Include CPU/SoC/AP/GPU/NPU indicators across Qualcomm, MediaTek, Exynos, Tensor
         return type.contains("cpu") || type.contains("soc_thermal") || type.contains("soc-thermal") ||
                 type.contains("soc_max") || type.contains("ap-thermal") || type.contains("ap_thermal") ||
                 type.contains("tsens") || type.contains("mtktscpu") || type.contains("mtktsap") ||
                 type.contains("cluster") || type.contains("cpuss") || type.contains("gpuss") ||
                 type.contains("exynos") || type.contains("kryo") || type.contains("cortex") ||
                 type.contains("gpu") || type.contains("g3d") || type.contains("mali") ||
-                type.contains("kgsl")
+                type.contains("kgsl") || isNpuSensor(type)
     }
 
     internal fun isUnifiedSocSensor(name: String, type: Int): Boolean {
@@ -327,15 +348,21 @@ class SocThermalMonitor(
                 name.contains("mali") || name.contains("kgsl")) && !name.contains("step")
     }
 
+    internal fun isNpuSensor(name: String): Boolean {
+        if (name.contains("step") || name.contains("input")) return false
+        return NPU_SENSOR_PATTERN.matcher(name).find()
+    }
+
     internal fun normalizeSysfsTemp(raw: Float, type: String = ""): Float? {
         return when {
             raw > 10000f -> raw / 1000f      // Millidegrees (e.g. 29200 -> 29.2°C)
             raw > 1000f -> raw / 10f         // Deci-degrees (e.g. 420 -> 42.0°C)
             raw in 20f..115f -> {
-                // Direct Celsius only valid for explicit thermal/CPU/temp sensors, not raw percentages
+                // Direct Celsius only valid for explicit thermal/CPU/temp/NPU sensors, not raw percentages
                 if (type.contains("cpu") || type.contains("thermal") || type.contains("temp") ||
                     type.contains("tsens") || type.contains("gpu") || type.contains("gpuss") ||
-                    type.contains("g3d") || type.contains("mali") || type.contains("kgsl")) {
+                    type.contains("g3d") || type.contains("mali") || type.contains("kgsl") ||
+                    isNpuSensor(type)) {
                     raw
                 } else {
                     null

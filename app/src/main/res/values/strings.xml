@@ -90,6 +90,7 @@
     <string name="battery_temp">Battery Temp</string>
     <string name="cpu_temp">CPU Temp</string>
     <string name="gpu_temp">GPU Temp</string>
+    <string name="npu_temp">NPU Temp</string>
     <string name="cpu_load">CPU Load (%)</string>
     <string name="gpu_load">GPU Load (%)</string>
     <string name="soc_temp">SoC Temp</string>
@@ -170,6 +171,8 @@
     <string name="dark_amoled_desc">Pure pitch black (#000000) for OLED screens</string>
     <string name="dynamic_colors">Dynamic Colors</string>
     <string name="dynamic_colors_desc">Use system wallpaper palette</string>
+    <string name="glass_ui">Glass UI</string>
+    <string name="glass_ui_desc">Frosted glass surfaces, blur effects, and glass app icon</string>
     <string name="section_developer">Developer</string>
     <string name="section_github">GitHub &amp; Community</string>
     <string name="github_repository">Repository</string>

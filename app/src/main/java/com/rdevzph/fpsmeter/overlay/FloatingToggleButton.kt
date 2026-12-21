@@ -54,13 +54,15 @@ class FloatingToggleButton(
         }
     },
     private val onHideBubble: () -> Unit = {},
-    initialAlpha: Float = 0.8f
+    initialAlpha: Float = 0.8f,
+    initialGlassUi: Boolean = false
 ) {
 
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val displayMetrics = context.resources.displayMetrics
     private var isAttached = false
     private var bubbleAlpha = initialAlpha.coerceIn(0.1f, 1.0f)
+    private var glassUiEnabled = initialGlassUi
 
     private val buttonSize = (46 * displayMetrics.density).toInt()
     private val wmLayoutParams = WindowManager.LayoutParams(
@@ -121,6 +123,23 @@ class FloatingToggleButton(
             bubbleView.alpha = bubbleAlpha
         } else {
             bubbleView.post { bubbleView.alpha = bubbleAlpha }
+        }
+    }
+
+    fun setGlassUi(enabled: Boolean) {
+        if (glassUiEnabled == enabled) return
+        glassUiEnabled = enabled
+        val updateAction = {
+            bubbleView.postInvalidate()
+            if (isMenuAttached) {
+                hideMenu()
+                showMenu()
+            }
+        }
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            updateAction()
+        } else {
+            bubbleView.post { updateAction() }
         }
     }
 
@@ -193,19 +212,29 @@ class FloatingToggleButton(
             val targetY = wmLayoutParams.y - (20 * displayMetrics.density).toInt()
             val menuY = if (maxY >= minY) targetY.coerceIn(minY, maxY) else minY
 
+            val menuFlags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
+                    if (glassUiEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                    } else {
+                        0
+                    }
+
             val menuLayoutParams = WindowManager.LayoutParams(
                 menuWidth,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                        WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                menuFlags,
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.TOP or Gravity.START
                 x = menuX
                 y = menuY
+                if (glassUiEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    blurBehindRadius = (18 * displayMetrics.density).toInt()
+                }
             }
 
             val view = buildMenuView()
@@ -318,10 +347,20 @@ class FloatingToggleButton(
             orientation = LinearLayout.VERTICAL
             val pad = (12 * dp).toInt()
             setPadding(pad, pad, pad, pad)
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#121722"))
-                cornerRadius = 16 * dp
-                setStroke((1.5f * dp).toInt(), Color.parseColor("#2A3649"))
+            background = if (glassUiEnabled) {
+                GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(Color.argb(214, 24, 30, 42), Color.argb(192, 14, 18, 28))
+                ).apply {
+                    cornerRadius = 16 * dp
+                    setStroke((1.2f * dp).toInt().coerceAtLeast(1), Color.argb(64, 255, 255, 255))
+                }
+            } else {
+                GradientDrawable().apply {
+                    setColor(Color.parseColor("#121722"))
+                    cornerRadius = 16 * dp
+                    setStroke((1.5f * dp).toInt(), Color.parseColor("#2A3649"))
+                }
             }
             elevation = 12 * dp
         }
@@ -577,6 +616,17 @@ class FloatingToggleButton(
             alpha = 235
         }
 
+        private val glassBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(176, 20, 26, 36)
+            style = Paint.Style.FILL
+        }
+
+        private val glassHighlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(56, 255, 255, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = 1f * displayMetrics.density
+        }
+
         private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor("#00E676")
             style = Paint.Style.STROKE
@@ -633,7 +683,12 @@ class FloatingToggleButton(
             val radius = min(cx, cy) - (2.5f * displayMetrics.density)
 
             // Background
-            canvas.drawCircle(cx, cy, radius, bgPaint)
+            if (glassUiEnabled) {
+                canvas.drawCircle(cx, cy, radius, glassBgPaint)
+                canvas.drawCircle(cx, cy, radius - 1.5f * displayMetrics.density, glassHighlightPaint)
+            } else {
+                canvas.drawCircle(cx, cy, radius, bgPaint)
+            }
 
             val recording = isRecordingActive()
             val overlayActive = isOverlayVisible()

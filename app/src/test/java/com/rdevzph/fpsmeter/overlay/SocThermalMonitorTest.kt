@@ -225,4 +225,55 @@ class SocThermalMonitorTest {
         val normMilli = monitor.normalizeSysfsTemp(43500f, "gpuss-0-usr")
         assertEquals(43.5f, normMilli!!, 0.05f)
     }
+
+    @Test
+    fun testNpuTemp_fromThermalServiceHal() {
+        val sampleHal = """
+            Current temperatures from HAL:
+            	Temperature{mValue=49.884, mType=0, mName=CPU, mStatus=0}
+            	Temperature{mValue=47.5, mType=1, mName=GPU, mStatus=0}
+            	Temperature{mValue=34.7, mType=2, mName=BATTERY, mStatus=0}
+            	Temperature{mValue=52.368, mType=9, mName=NPU, mStatus=0}
+            	Temperature{mValue=51.43, mType=10, mName=TPU, mStatus=0}
+            	Temperature{mValue=48.284, mType=13, mName=SOC, mStatus=0}
+            Current cooling devices from HAL:
+        """.trimIndent()
+
+        val snapshot = monitor.parseThermalServiceSnapshot(sampleHal)
+        assertNotNull(snapshot)
+        assertEquals(49.884f, snapshot!!.cpu!!, 0.05f)
+        assertEquals(47.5f, snapshot.gpu!!, 0.05f)
+        assertEquals(52.368f, snapshot.npu!!, 0.05f)
+        assertEquals(49.884f, snapshot.soc!!, 0.05f)
+    }
+
+    @Test
+    fun testNpuTemp_fromSysfs_and_combine() {
+        assertTrue(monitor.isNpuSensor("npu"))
+        assertTrue(monitor.isNpuSensor("nspss-0-usr"))
+        assertTrue(monitor.isNpuSensor("apu_thermal"))
+        assertTrue(monitor.isNpuSensor("mdla-thermal"))
+        assertTrue(monitor.isNpuSensor("tpu_therm"))
+        org.junit.Assert.assertFalse(monitor.isNpuSensor("nspss-max-step"))
+        org.junit.Assert.assertFalse(monitor.isNpuSensor("cpu-0-0-usr"))
+        org.junit.Assert.assertFalse(monitor.isNpuSensor("output-thermal"))
+
+        val sysfsOutput = """
+            cpu-0-0-usr:46200
+            gpuss-0-usr:41800
+            nspss-0-usr:44900
+            nspss-max-step:85000
+        """.trimIndent()
+
+        val sysfsSnapshot = monitor.parseSysfsThermalSnapshot(sysfsOutput)
+        assertNotNull(sysfsSnapshot)
+        assertEquals(44.9f, sysfsSnapshot!!.npu!!, 0.05f)
+
+        val halOnlyCpuGpu = ThermalSnapshot(soc = 47.0f, cpu = 47.0f, gpu = 42.0f, npu = null)
+        val combined = monitor.combineSnapshots(halOnlyCpuGpu, sysfsSnapshot)
+        assertNotNull(combined)
+        assertEquals(47.0f, combined!!.cpu!!, 0.05f)
+        assertEquals(42.0f, combined.gpu!!, 0.05f)
+        assertEquals(44.9f, combined.npu!!, 0.05f)
+    }
 }

@@ -90,6 +90,7 @@
     <string name="battery_temp">电池温度</string>
     <string name="cpu_temp">CPU 温度</string>
     <string name="gpu_temp">GPU 温度</string>
+    <string name="npu_temp">NPU 温度</string>
     <string name="cpu_load">CPU 占用率 (%)</string>
     <string name="gpu_load">GPU 占用率 (%)</string>
     <string name="soc_temp">SoC 温度</string>
@@ -170,6 +171,8 @@
     <string name="dark_amoled_desc">纯黑（#000000），适合 OLED 屏幕</string>
     <string name="dynamic_colors">动态取色</string>
     <string name="dynamic_colors_desc">使用系统壁纸配色</string>
+    <string name="glass_ui">毛玻璃界面</string>
+    <string name="glass_ui_desc">启用半透明毛玻璃界面、模糊效果及毛玻璃应用图标</string>
     <string name="section_developer">开发者</string>
     <string name="section_github">GitHub 与社区</string>
     <string name="github_repository">仓库</string>

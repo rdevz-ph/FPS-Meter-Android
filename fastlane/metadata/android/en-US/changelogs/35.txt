@@ -1,0 +1,4 @@
+- Added an optional Glass UI toggle (Settings > Theme > Glass UI) with frosted backdrop blur, dialog and menu blur, frosted overlay styling, and automatic glass app icon switching.
+- Added optional NPU temperature monitoring for Pill and RTSS overlays, Metric Labels, and Device Diagnostics.
+- Redesigned the app icon without the FPS text and updated the splash screen to use it.
+- Arranged Display Elements into a 3x3 chip grid and fixed status/navigation bar icon colors for in-app themes.

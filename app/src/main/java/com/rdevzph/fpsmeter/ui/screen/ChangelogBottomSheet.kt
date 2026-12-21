@@ -36,6 +36,9 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rdevzph.fpsmeter.R
+import com.rdevzph.fpsmeter.ui.theme.ApplyDialogGlassBlur
+import com.rdevzph.fpsmeter.ui.theme.LocalGlassUi
+import com.rdevzph.fpsmeter.ui.theme.glassDialogContainerColor
 import kotlinx.coroutines.launch
 
 private val CHANGELOG_LINK_REGEX = Regex(
@@ -156,8 +159,9 @@ fun ChangelogBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         dragHandle = { BottomSheetDefaults.DragHandle() },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = if (LocalGlassUi.current) glassDialogContainerColor() else MaterialTheme.colorScheme.surface
     ) {
+        ApplyDialogGlassBlur()
         Column(
             modifier = Modifier
                 .fillMaxWidth()

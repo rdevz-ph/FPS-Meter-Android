@@ -4,6 +4,21 @@ All notable changes to the FPS Meter project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v4.3] - 2026-12-21
+
+### Added
+- Added an optional Glass UI toggle (Settings > Theme > Glass UI) with real-time frosted backdrop blur on the floating navigation bar, Android 12+ blur on dialogs and the assistive bubble menu, frosted glass styling on the floating overlay and bubble, and automatic switching to the glass app icon.
+- Added optional NPU temperature monitoring (using Android Thermal HAL and sysfs fallback) for the Pill and RTSS overlays, Metric Labels, and Device Diagnostics ([#76](https://github.com/rdevz-ph/FPS-Meter-Android/issues/76)).
+
+### Changed
+- Redesigned the app icon without the FPS text and updated the splash screen to display the app icon.
+- Arranged the Display Elements metric toggles into a compact 3x3 grid of selectable toggle chips.
+
+### Fixed
+- Fixed status bar and navigation bar icons staying the wrong color when the selected in-app Light or Dark theme differs from the system theme.
+
+---
+
 ## [v4.2] - 2026-12-21
 
 ### Changed
@@ -435,6 +450,7 @@ Requested in [#47](https://github.com/rdevz-ph/FPS-Meter-Android/issues/47).
 
 ---
 
+[v4.3]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.3
 [v4.2]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.2
 [v4.1]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.1
 [v4.0]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.0

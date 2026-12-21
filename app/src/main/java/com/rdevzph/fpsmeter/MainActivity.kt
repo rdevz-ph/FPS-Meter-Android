@@ -13,7 +13,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalView
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.ViewModelProvider
 import com.rdevzph.fpsmeter.overlay.FpsOverlayService
 import com.rdevzph.fpsmeter.ui.screen.MainScreen
@@ -70,11 +72,18 @@ class MainActivity : ComponentActivity() {
                 AppThemeMode.LIGHT -> false
             }
             val isAmoled = themeSettings.amoledDark && isDark
+            val view = LocalView.current
+            SideEffect {
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !isDark
+                controller.isAppearanceLightNavigationBars = !isDark
+            }
 
             FpsMeterTheme(
                 darkTheme = isDark,
                 dynamicColor = themeSettings.dynamicColor,
-                isAmoled = isAmoled
+                isAmoled = isAmoled,
+                glassUi = themeSettings.glassUi
             ) {
                 var showSplash by remember { mutableStateOf(true) }
 

@@ -1,21 +1,18 @@
-*.iml
-.gradle
-/local.properties
+# Gradle & build outputs
+.gradle/
+.kotlin/
+/build/
+*.apk
+
+# Android Studio / IntelliJ
 /.idea/
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
+*.iml
 local.properties
 
-# Keystore files
+# Keystore & environment files
 *.jks
 *.keystore
-
-# Environment files
-.env
 .env*
 
-# Built APKs
-*.apk
+# OS files
+.DS_Store

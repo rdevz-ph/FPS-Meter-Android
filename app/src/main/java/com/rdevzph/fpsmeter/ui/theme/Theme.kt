@@ -2,8 +2,12 @@ package com.rdevzph.fpsmeter.ui.theme
 
 import com.rdevzph.fpsmeter.R
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
+import android.view.WindowManager
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -11,8 +15,91 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindowProvider
+
+val LocalGlassUi = staticCompositionLocalOf { false }
+val LocalIsDarkTheme = staticCompositionLocalOf { true }
+
+@Composable
+fun glassBorder(alphaMultiplier: Float = 1f): BorderStroke? {
+    if (!LocalGlassUi.current) return null
+    val isDark = LocalIsDarkTheme.current
+    val color = if (isDark) {
+        Color.White.copy(alpha = (0.14f * alphaMultiplier).coerceIn(0f, 1f))
+    } else {
+        Color.Black.copy(alpha = (0.11f * alphaMultiplier).coerceIn(0f, 1f))
+    }
+    return BorderStroke(0.5.dp, color)
+}
+
+@Composable
+fun glassCardContainerColor(): Color {
+    if (!LocalGlassUi.current) return MaterialTheme.colorScheme.surface
+    return if (LocalIsDarkTheme.current) {
+        Color(0xFF161C26).copy(alpha = 0.52f)
+    } else {
+        Color.White.copy(alpha = 0.76f)
+    }
+}
+
+@Composable
+fun glassCardBorder(): BorderStroke {
+    return if (LocalGlassUi.current) {
+        val color = if (LocalIsDarkTheme.current) {
+            Color.White.copy(alpha = 0.11f)
+        } else {
+            Color.Black.copy(alpha = 0.09f)
+        }
+        BorderStroke(0.5.dp, color)
+    } else {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    }
+}
+
+@Composable
+fun glassDialogContainerColor(): Color {
+    val base = MaterialTheme.colorScheme.surfaceContainerHigh
+    if (!LocalGlassUi.current) return base
+    return if (LocalIsDarkTheme.current) {
+        base.copy(alpha = 0.86f)
+    } else {
+        base.copy(alpha = 0.90f)
+    }
+}
+
+@Composable
+fun ApplyDialogGlassBlur(blurRadiusPx: Int = 36) {
+    val glassEnabled = LocalGlassUi.current
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    val view = LocalView.current
+    SideEffect {
+        val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+        try {
+            if (glassEnabled) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                window.setBackgroundBlurRadius(blurRadiusPx)
+                window.attributes = window.attributes.apply {
+                    blurBehindRadius = blurRadiusPx
+                }
+            } else {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                window.setBackgroundBlurRadius(0)
+                window.attributes = window.attributes.apply {
+                    blurBehindRadius = 0
+                }
+            }
+        } catch (_: Exception) {
+            // Gracefully ignore if device OEM disables window blur
+        }
+    }
+}
 
 enum class AppThemeMode(val titleRes: Int) {
     SYSTEM(R.string.theme_follow_system),
@@ -23,13 +110,15 @@ enum class AppThemeMode(val titleRes: Int) {
 data class AppThemeSettings(
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val amoledDark: Boolean = false,
-    val dynamicColor: Boolean = true
+    val dynamicColor: Boolean = true,
+    val glassUi: Boolean = false
 ) {
     companion object {
         private const val PREFS_NAME = "app_theme_prefs"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_AMOLED_DARK = "amoled_dark"
         private const val KEY_DYNAMIC_COLOR = "dynamic_color"
+        private const val KEY_GLASS_UI = "glass_ui"
 
         fun load(context: Context): AppThemeSettings {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -37,7 +126,8 @@ data class AppThemeSettings(
             val mode = try { AppThemeMode.valueOf(modeName) } catch (e: Exception) { AppThemeMode.SYSTEM }
             val amoled = prefs.getBoolean(KEY_AMOLED_DARK, false)
             val dynamic = prefs.getBoolean(KEY_DYNAMIC_COLOR, true)
-            return AppThemeSettings(mode, amoled, dynamic)
+            val glass = prefs.getBoolean(KEY_GLASS_UI, false)
+            return AppThemeSettings(mode, amoled, dynamic, glass)
         }
 
         fun save(context: Context, settings: AppThemeSettings) {
@@ -45,7 +135,35 @@ data class AppThemeSettings(
                 putString(KEY_THEME_MODE, settings.themeMode.name)
                 putBoolean(KEY_AMOLED_DARK, settings.amoledDark)
                 putBoolean(KEY_DYNAMIC_COLOR, settings.dynamicColor)
+                putBoolean(KEY_GLASS_UI, settings.glassUi)
                 apply()
+            }
+        }
+
+        fun applyLauncherIcon(context: Context, useGlassIcon: Boolean) {
+            try {
+                val pm = context.packageManager
+                val defaultAlias = ComponentName(context.packageName, "${context.packageName}.MainActivityDefault")
+                val glassAlias = ComponentName(context.packageName, "${context.packageName}.MainActivityGlass")
+                val toEnable = if (useGlassIcon) glassAlias else defaultAlias
+                val toDisable = if (useGlassIcon) defaultAlias else glassAlias
+
+                if (pm.getComponentEnabledSetting(toEnable) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                    pm.setComponentEnabledSetting(
+                        toEnable,
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                        PackageManager.DONT_KILL_APP
+                    )
+                }
+                if (pm.getComponentEnabledSetting(toDisable) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+                    pm.setComponentEnabledSetting(
+                        toDisable,
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        PackageManager.DONT_KILL_APP
+                    )
+                }
+            } catch (_: Exception) {
+                // Ignore if component toggling is unavailable
             }
         }
     }
@@ -117,9 +235,10 @@ fun FpsMeterTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
     isAmoled: Boolean = false,
+    glassUi: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
+    val baseColorScheme = when {
         isAmoled -> {
             if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val context = LocalContext.current
@@ -143,9 +262,36 @@ fun FpsMeterTheme(
         else -> LightColors
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+    val colorScheme = if (glassUi) {
+        if (darkTheme) {
+            baseColorScheme.copy(
+                surfaceContainerLowest = baseColorScheme.surfaceContainerLowest.copy(alpha = 0.82f),
+                surfaceContainerLow = baseColorScheme.surfaceContainerLow.copy(alpha = 0.82f),
+                surfaceContainer = baseColorScheme.surfaceContainer.copy(alpha = 0.84f),
+                surfaceContainerHigh = baseColorScheme.surfaceContainerHigh.copy(alpha = 0.86f),
+                surfaceContainerHighest = baseColorScheme.surfaceContainerHighest.copy(alpha = 0.88f)
+            )
+        } else {
+            baseColorScheme.copy(
+                surfaceContainerLowest = Color.White.copy(alpha = 0.78f),
+                surfaceContainerLow = Color.White.copy(alpha = 0.80f),
+                surfaceContainer = Color.White.copy(alpha = 0.84f),
+                surfaceContainerHigh = Color.White.copy(alpha = 0.88f),
+                surfaceContainerHighest = Color.White.copy(alpha = 0.92f)
+            )
+        }
+    } else {
+        baseColorScheme
+    }
+
+    CompositionLocalProvider(
+        LocalGlassUi provides glassUi,
+        LocalIsDarkTheme provides darkTheme
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            content = content
+        )
+    }
 }

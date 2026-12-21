@@ -1,10 +1,11 @@
-# FPS Meter Android v4.2
+# FPS Meter Android v4.3
 
 ### What's Changed
-- Fixed Shizuku `BinderProxyMapSizeException` crashes during long sessions by checking the Shizuku process with `alive()` so a single persistent shell process is actually reused without leaking Binder proxies ([#96](https://github.com/rdevz-ph/FPS-Meter-Android/issues/96)).
-- Fixed the top-left back button showing on the Quick Setup screen during first launch while keeping it visible when opened manually.
-- Moved the Check for Updates, Official Website, and Developer cards from the Meter tab into a Check for Updates dialog in the top-right overflow menu.
-- Moved the How it works card from the Meter tab into the About dialog and made the Core Capabilities section collapsible.
+- Added an optional Glass UI toggle (Settings > Theme > Glass UI) with real-time frosted backdrop blur on the floating navigation bar, Android 12+ blur on dialogs and the assistive bubble menu, frosted glass styling on the floating overlay and bubble, and automatic switching to the glass app icon.
+- Added optional NPU temperature monitoring (using Android Thermal HAL and sysfs fallback) for the Pill and RTSS overlays, Metric Labels, and Device Diagnostics ([#76](https://github.com/rdevz-ph/FPS-Meter-Android/issues/76)).
+- Redesigned the app icon without the FPS text and updated the splash screen to display the app icon.
+- Arranged the Display Elements metric toggles into a compact 3x3 grid of selectable toggle chips.
+- Fixed status bar and navigation bar icons staying the wrong color when the selected in-app Light or Dark theme differs from the system theme.
 
 For the complete release history, see [CHANGELOG.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/CHANGELOG.md). For known Android system behaviors and limitations, see [KNOWN_ISSUES_AND_LIMITATIONS.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/KNOWN_ISSUES_AND_LIMITATIONS.md).
 

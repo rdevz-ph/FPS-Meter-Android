@@ -36,6 +36,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.rdevzph.fpsmeter.ui.theme.AppThemeMode
 import com.rdevzph.fpsmeter.ui.theme.AppThemeSettings
+import com.rdevzph.fpsmeter.ui.theme.ApplyDialogGlassBlur
+import com.rdevzph.fpsmeter.ui.theme.glassDialogContainerColor
 
 private const val REPO_URL = "https://github.com/rdevz-ph/FPS-Meter-Android"
 private const val ISSUES_URL = "https://github.com/rdevz-ph/FPS-Meter-Android/issues"
@@ -73,7 +75,9 @@ fun AboutDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = glassDialogContainerColor(),
         title = {
+            ApplyDialogGlassBlur()
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
@@ -298,7 +302,9 @@ fun DonationChooserDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = glassDialogContainerColor(),
         title = {
+            ApplyDialogGlassBlur()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = Icons.Default.Favorite,
@@ -471,7 +477,9 @@ fun DebugBuildWarningDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = glassDialogContainerColor(),
         icon = {
+            ApplyDialogGlassBlur()
             Icon(
                 imageVector = Icons.Default.Warning,
                 contentDescription = null,

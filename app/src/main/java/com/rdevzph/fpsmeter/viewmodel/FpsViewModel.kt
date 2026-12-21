@@ -48,6 +48,7 @@ data class OverlaySettings(
     val showSocTemp: Boolean = false,
     val showCpuTemp: Boolean = false,
     val showGpuTemp: Boolean = false,
+    val showNpuTemp: Boolean = false,
     val showCpuLoad: Boolean = false,
     val showGpuLoad: Boolean = false,
     val gravity: Int = Gravity.TOP or Gravity.START,
@@ -76,6 +77,7 @@ data class OverlaySettings(
     val showMsLabel: Boolean = true,
     val showCpuLabel: Boolean = true,
     val showGpuLabel: Boolean = true,
+    val showNpuLabel: Boolean = true,
     val showSocLabel: Boolean = true,
     val showBatLabel: Boolean = true,
     val showRamLabel: Boolean = true,
@@ -113,6 +115,7 @@ data class OverlaySettings(
         private const val KEY_SHOW_SOC_TEMP = "show_soc_temp"
         private const val KEY_SHOW_CPU_TEMP = "show_cpu_temp"
         private const val KEY_SHOW_GPU_TEMP = "show_gpu_temp"
+        private const val KEY_SHOW_NPU_TEMP = "show_npu_temp"
         private const val KEY_SHOW_CPU_LOAD = "show_cpu_load"
         private const val KEY_SHOW_GPU_LOAD = "show_gpu_load"
         private const val KEY_GRAVITY = "gravity"
@@ -139,6 +142,7 @@ data class OverlaySettings(
         private const val KEY_SHOW_MS_LABEL = "show_ms_label"
         private const val KEY_SHOW_CPU_LABEL = "show_cpu_label"
         private const val KEY_SHOW_GPU_LABEL = "show_gpu_label"
+        private const val KEY_SHOW_NPU_LABEL = "show_npu_label"
         private const val KEY_SHOW_SOC_LABEL = "show_soc_label"
         private const val KEY_SHOW_BAT_LABEL = "show_bat_label"
         private const val KEY_SHOW_RAM_LABEL = "show_ram_label"
@@ -178,6 +182,7 @@ data class OverlaySettings(
                 showSocTemp = prefs.getBoolean(KEY_SHOW_SOC_TEMP, defaultSettings.showSocTemp),
                 showCpuTemp = prefs.getBoolean(KEY_SHOW_CPU_TEMP, defaultSettings.showCpuTemp),
                 showGpuTemp = prefs.getBoolean(KEY_SHOW_GPU_TEMP, defaultSettings.showGpuTemp),
+                showNpuTemp = prefs.getBoolean(KEY_SHOW_NPU_TEMP, defaultSettings.showNpuTemp),
                 showCpuLoad = prefs.getBoolean(KEY_SHOW_CPU_LOAD, defaultSettings.showCpuLoad),
                 showGpuLoad = prefs.getBoolean(KEY_SHOW_GPU_LOAD, defaultSettings.showGpuLoad),
                 gravity = prefs.getInt(KEY_GRAVITY, defaultSettings.gravity),
@@ -206,6 +211,7 @@ data class OverlaySettings(
                 showMsLabel = prefs.getBoolean(KEY_SHOW_MS_LABEL, defaultSettings.showMsLabel),
                 showCpuLabel = prefs.getBoolean(KEY_SHOW_CPU_LABEL, defaultSettings.showCpuLabel),
                 showGpuLabel = prefs.getBoolean(KEY_SHOW_GPU_LABEL, defaultSettings.showGpuLabel),
+                showNpuLabel = prefs.getBoolean(KEY_SHOW_NPU_LABEL, defaultSettings.showNpuLabel),
                 showSocLabel = prefs.getBoolean(KEY_SHOW_SOC_LABEL, defaultSettings.showSocLabel),
                 showBatLabel = prefs.getBoolean(KEY_SHOW_BAT_LABEL, defaultSettings.showBatLabel),
                 showRamLabel = prefs.getBoolean(KEY_SHOW_RAM_LABEL, defaultSettings.showRamLabel),
@@ -243,6 +249,7 @@ data class OverlaySettings(
                 putBoolean(KEY_SHOW_SOC_TEMP, settings.showSocTemp)
                 putBoolean(KEY_SHOW_CPU_TEMP, settings.showCpuTemp)
                 putBoolean(KEY_SHOW_GPU_TEMP, settings.showGpuTemp)
+                putBoolean(KEY_SHOW_NPU_TEMP, settings.showNpuTemp)
                 putBoolean(KEY_SHOW_CPU_LOAD, settings.showCpuLoad)
                 putBoolean(KEY_SHOW_GPU_LOAD, settings.showGpuLoad)
                 putInt(KEY_GRAVITY, settings.gravity)
@@ -271,6 +278,7 @@ data class OverlaySettings(
                 putBoolean(KEY_SHOW_MS_LABEL, settings.showMsLabel)
                 putBoolean(KEY_SHOW_CPU_LABEL, settings.showCpuLabel)
                 putBoolean(KEY_SHOW_GPU_LABEL, settings.showGpuLabel)
+                putBoolean(KEY_SHOW_NPU_LABEL, settings.showNpuLabel)
                 putBoolean(KEY_SHOW_SOC_LABEL, settings.showSocLabel)
                 putBoolean(KEY_SHOW_BAT_LABEL, settings.showBatLabel)
                 putBoolean(KEY_SHOW_RAM_LABEL, settings.showRamLabel)
@@ -800,8 +808,20 @@ class FpsViewModel(
     }
 
     fun updateThemeSettings(newSettings: AppThemeSettings) {
+        val glassChanged = _themeSettings.value.glassUi != newSettings.glassUi
         _themeSettings.value = newSettings
         AppThemeSettings.save(context, newSettings)
+        if (glassChanged) {
+            AppThemeSettings.applyLauncherIcon(context, newSettings.glassUi)
+        }
+        if (glassChanged && com.rdevzph.fpsmeter.overlay.FpsOverlayService.isRunning) {
+            try {
+                val intent = android.content.Intent(context, com.rdevzph.fpsmeter.overlay.FpsOverlayService::class.java)
+                context.startService(intent)
+            } catch (_: Exception) {
+                // Ignore if service cannot be updated
+            }
+        }
     }
 
     fun setOverlayRunning(running: Boolean) {

@@ -1,5 +1,12 @@
 // External changelogs data source (preserves index.html cleanliness and file:// offline support)
-window.CHANGELOGS_TEXT = `## Version 4.2 | Latest Release | December 21, 2026
+window.CHANGELOGS_TEXT = `## Version 4.3 | Latest Release | December 21, 2026
+- Added an optional Glass UI toggle (Settings > Theme > Glass UI) with real-time frosted backdrop blur, Android 12+ dialog and assistive menu blur, frosted glass overlay and bubble styling, and automatic switching to the glass app icon.
+- Added optional NPU temperature monitoring for the Pill and RTSS overlays, Metric Labels, and Device Diagnostics (#76).
+- Redesigned the app icon without the FPS text and updated the splash screen to use the app icon.
+- Arranged Display Elements metric toggles into a compact 3x3 grid of selectable toggle chips.
+- Fixed status bar and navigation bar icons staying the wrong color when the selected in-app Light or Dark theme differs from the system theme.
+
+## Version 4.2 | December 21, 2026
 - Fixed Shizuku BinderProxyMapSizeException crashes during long sessions by properly reusing a single persistent shell process without leaking Binder proxies (#96).
 - Fixed the top-left back button showing on the Quick Setup screen during first launch while keeping it visible when opened manually.
 - Moved the Check for Updates, Official Website, and Developer cards from the Meter tab into a Check for Updates dialog in the top-right overflow menu.

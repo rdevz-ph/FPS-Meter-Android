@@ -14,6 +14,8 @@ import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -54,6 +57,18 @@ import com.rdevzph.fpsmeter.model.OverlayStyle
 import com.rdevzph.fpsmeter.model.RamUnit
 import com.rdevzph.fpsmeter.model.SurfaceFlingerMethod
 import com.rdevzph.fpsmeter.overlay.FpsOverlayService
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import com.rdevzph.fpsmeter.ui.theme.ApplyDialogGlassBlur
+import com.rdevzph.fpsmeter.ui.theme.LocalGlassUi
+import com.rdevzph.fpsmeter.ui.theme.LocalIsDarkTheme
+import com.rdevzph.fpsmeter.ui.theme.glassBorder
+import com.rdevzph.fpsmeter.ui.theme.glassCardBorder
+import com.rdevzph.fpsmeter.ui.theme.glassCardContainerColor
+import com.rdevzph.fpsmeter.ui.theme.glassDialogContainerColor
 import com.rdevzph.fpsmeter.util.DeviceHardwareHelper
 import com.rdevzph.fpsmeter.viewmodel.FpsViewModel
 import com.rdevzph.fpsmeter.viewmodel.OverlaySettings
@@ -259,6 +274,7 @@ fun MainScreen(
                 putExtra(FpsOverlayService.EXTRA_SHOW_SOC_TEMP, settings.showSocTemp)
                 putExtra(FpsOverlayService.EXTRA_SHOW_CPU_TEMP, settings.showCpuTemp)
                 putExtra(FpsOverlayService.EXTRA_SHOW_GPU_TEMP, settings.showGpuTemp)
+                putExtra(FpsOverlayService.EXTRA_SHOW_NPU_TEMP, settings.showNpuTemp)
                 putExtra(FpsOverlayService.EXTRA_SHOW_CPU_LOAD, settings.showCpuLoad)
                 putExtra(FpsOverlayService.EXTRA_SHOW_GPU_LOAD, settings.showGpuLoad)
                 putExtra(FpsOverlayService.EXTRA_GRAVITY, settings.gravity)
@@ -283,6 +299,7 @@ fun MainScreen(
                 putExtra(FpsOverlayService.EXTRA_SHOW_MS_LABEL, settings.showMsLabel)
                 putExtra(FpsOverlayService.EXTRA_SHOW_CPU_LABEL, settings.showCpuLabel)
                 putExtra(FpsOverlayService.EXTRA_SHOW_GPU_LABEL, settings.showGpuLabel)
+                putExtra(FpsOverlayService.EXTRA_SHOW_NPU_LABEL, settings.showNpuLabel)
                 putExtra(FpsOverlayService.EXTRA_SHOW_SOC_LABEL, settings.showSocLabel)
                 putExtra(FpsOverlayService.EXTRA_SHOW_BAT_LABEL, settings.showBatLabel)
                 putExtra(FpsOverlayService.EXTRA_SHOW_RAM_LABEL, settings.showRamLabel)
@@ -351,7 +368,46 @@ fun MainScreen(
                 onBack = { isSettingsOpen = false }
             )
         } else {
+            val isGlassUi = LocalGlassUi.current
+            val isDark = LocalIsDarkTheme.current
+            val baseBg = MaterialTheme.colorScheme.background
+            val primaryTint = MaterialTheme.colorScheme.primary
+            val secondaryTint = MaterialTheme.colorScheme.secondary
+            val hazeState = rememberHazeState()
+            val glassHazeStyle = remember(isDark, baseBg) {
+                HazeStyle(
+                    backgroundColor = baseBg,
+                    tint = HazeTint(
+                        if (isDark) Color(0xFF161C26).copy(alpha = 0.52f)
+                        else Color.White.copy(alpha = 0.48f)
+                    ),
+                    blurRadius = 24.dp,
+                    noiseFactor = 0.03f
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(baseBg)
+                    .then(
+                        if (isGlassUi) {
+                            Modifier.background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        primaryTint.copy(alpha = if (isDark) 0.11f else 0.12f),
+                                        if (isDark) Color.Transparent else primaryTint.copy(alpha = 0.04f),
+                                        secondaryTint.copy(alpha = if (isDark) 0.08f else 0.10f)
+                                    )
+                                )
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+            ) {
             Scaffold(
+                containerColor = if (isGlassUi) Color.Transparent else MaterialTheme.colorScheme.background,
+                contentColor = MaterialTheme.colorScheme.onBackground,
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 topBar = {
                     if (!isViewingAnalytics) {
@@ -397,7 +453,10 @@ fun MainScreen(
                                     }
                                     DropdownMenu(
                                         expanded = showOverflowMenu,
-                                        onDismissRequest = { showOverflowMenu = false }
+                                        onDismissRequest = { showOverflowMenu = false },
+                                        shape = RoundedCornerShape(16.dp),
+                                        containerColor = if (isGlassUi) glassDialogContainerColor() else MenuDefaults.containerColor,
+                                        border = glassBorder()
                                     ) {
                                         DropdownMenuItem(
                                             text = { Text(stringResource(R.string.quick_setup_menu_item)) },
@@ -464,7 +523,11 @@ fun MainScreen(
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = MaterialTheme.colorScheme.surface
+                                containerColor = if (isGlassUi) {
+                                    MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.62f else 0.72f)
+                                } else {
+                                    MaterialTheme.colorScheme.surface
+                                }
                             )
                         )
                     }
@@ -475,6 +538,11 @@ fun MainScreen(
                     .fillMaxSize()
                     .padding(top = padding.calculateTopPadding())
             ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (isGlassUi) Modifier.hazeSource(state = hazeState) else Modifier)
+                ) {
                 when (currentTab) {
                     MainNavTab.METER -> {
                         Column(
@@ -584,6 +652,7 @@ fun MainScreen(
                             putExtra(FpsOverlayService.EXTRA_SHOW_SOC_TEMP, settings.showSocTemp)
                             putExtra(FpsOverlayService.EXTRA_SHOW_CPU_TEMP, settings.showCpuTemp)
                             putExtra(FpsOverlayService.EXTRA_SHOW_GPU_TEMP, settings.showGpuTemp)
+                            putExtra(FpsOverlayService.EXTRA_SHOW_NPU_TEMP, settings.showNpuTemp)
                             putExtra(FpsOverlayService.EXTRA_SHOW_CPU_LOAD, settings.showCpuLoad)
                             putExtra(FpsOverlayService.EXTRA_SHOW_GPU_LOAD, settings.showGpuLoad)
                             putExtra(FpsOverlayService.EXTRA_GRAVITY, settings.gravity)
@@ -608,6 +677,7 @@ fun MainScreen(
                             putExtra(FpsOverlayService.EXTRA_SHOW_MS_LABEL, settings.showMsLabel)
                             putExtra(FpsOverlayService.EXTRA_SHOW_CPU_LABEL, settings.showCpuLabel)
                             putExtra(FpsOverlayService.EXTRA_SHOW_GPU_LABEL, settings.showGpuLabel)
+                            putExtra(FpsOverlayService.EXTRA_SHOW_NPU_LABEL, settings.showNpuLabel)
                             putExtra(FpsOverlayService.EXTRA_SHOW_SOC_LABEL, settings.showSocLabel)
                             putExtra(FpsOverlayService.EXTRA_SHOW_BAT_LABEL, settings.showBatLabel)
                             putExtra(FpsOverlayService.EXTRA_SHOW_RAM_LABEL, settings.showRamLabel)
@@ -637,6 +707,7 @@ fun MainScreen(
                                 putExtra(FpsOverlayService.EXTRA_SHOW_SOC_TEMP, newSettings.showSocTemp)
                                 putExtra(FpsOverlayService.EXTRA_SHOW_CPU_TEMP, newSettings.showCpuTemp)
                                 putExtra(FpsOverlayService.EXTRA_SHOW_GPU_TEMP, newSettings.showGpuTemp)
+                                putExtra(FpsOverlayService.EXTRA_SHOW_NPU_TEMP, newSettings.showNpuTemp)
                                 putExtra(FpsOverlayService.EXTRA_SHOW_CPU_LOAD, newSettings.showCpuLoad)
                                 putExtra(FpsOverlayService.EXTRA_SHOW_GPU_LOAD, newSettings.showGpuLoad)
                                 putExtra(FpsOverlayService.EXTRA_GRAVITY, newSettings.gravity)
@@ -661,6 +732,7 @@ fun MainScreen(
                                 putExtra(FpsOverlayService.EXTRA_SHOW_MS_LABEL, newSettings.showMsLabel)
                                 putExtra(FpsOverlayService.EXTRA_SHOW_CPU_LABEL, newSettings.showCpuLabel)
                                 putExtra(FpsOverlayService.EXTRA_SHOW_GPU_LABEL, newSettings.showGpuLabel)
+                                putExtra(FpsOverlayService.EXTRA_SHOW_NPU_LABEL, newSettings.showNpuLabel)
                                 putExtra(FpsOverlayService.EXTRA_SHOW_SOC_LABEL, newSettings.showSocLabel)
                                 putExtra(FpsOverlayService.EXTRA_SHOW_BAT_LABEL, newSettings.showBatLabel)
                                 putExtra(FpsOverlayService.EXTRA_SHOW_RAM_LABEL, newSettings.showRamLabel)
@@ -792,6 +864,7 @@ fun MainScreen(
             )
         }
     }
+                }
 
     // Floating Toolbar anchored over screen content
     val isImeVisible = WindowInsets.isImeVisible
@@ -802,53 +875,165 @@ fun MainScreen(
             .padding(bottom = 16.dp)
     ) {
         if (!isImeVisible && maxHeight >= 80.dp && !isViewingAnalytics) {
-            HorizontalFloatingToolbar(
-                expanded = true,
-                floatingActionButton = {
-                    FloatingToolbarDefaults.VibrantFloatingActionButton(
+            if (isGlassUi) {
+                val pillBorderBrush = Brush.verticalGradient(
+                    colors = if (isDark) {
+                        listOf(
+                            Color.White.copy(alpha = 0.18f),
+                            Color.White.copy(alpha = 0.05f)
+                        )
+                    } else {
+                        listOf(
+                            Color.White.copy(alpha = 0.90f),
+                            Color.Black.copy(alpha = 0.14f)
+                        )
+                    }
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Frosted glass navigation pill with real-time backdrop blur
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .then(
+                                if (!isDark) {
+                                    Modifier.shadow(
+                                        elevation = 10.dp,
+                                        shape = RoundedCornerShape(32.dp),
+                                        ambientColor = Color.Black.copy(alpha = 0.10f),
+                                        spotColor = Color.Black.copy(alpha = 0.14f)
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .clip(RoundedCornerShape(32.dp))
+                            .hazeEffect(state = hazeState, style = glassHazeStyle)
+                            .border(0.75.dp, pillBorderBrush, RoundedCornerShape(32.dp))
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                    ) {
+                        MainNavTab.values().forEach { tab ->
+                            val selected = currentTab == tab
+                            Surface(
+                                selected = selected,
+                                onClick = { currentTab = tab },
+                                shape = RoundedCornerShape(24.dp),
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.18f)
+                                } else {
+                                    Color.Transparent
+                                },
+                                contentColor = if (selected) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                modifier = Modifier.padding(horizontal = 2.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(
+                                        horizontal = if (selected) 14.dp else 10.dp,
+                                        vertical = 8.dp
+                                    ),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = stringResource(tab.titleRes),
+                                        tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    AnimatedVisibility(visible = selected) {
+                                        Row {
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                text = stringResource(tab.titleRes),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Separate Play/Stop FAB with subtle glass highlight
+                    FloatingActionButton(
                         onClick = toggleOverlay,
-                        containerColor = if (overlayRunning) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = if (overlayRunning) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
+                        shape = RoundedCornerShape(20.dp),
+                        containerColor = if (overlayRunning) {
+                            MaterialTheme.colorScheme.errorContainer
+                        } else {
+                            MaterialTheme.colorScheme.primaryContainer
+                        },
+                        contentColor = if (overlayRunning) {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        },
+                        modifier = Modifier
+                            .size(56.dp)
+                            .border(0.75.dp, pillBorderBrush, RoundedCornerShape(20.dp))
                     ) {
                         Icon(
                             imageVector = if (overlayRunning) Icons.Default.Stop else Icons.Default.PlayArrow,
                             contentDescription = stringResource(if (overlayRunning) R.string.stop_overlay else R.string.start_overlay)
                         )
                     }
-                },
-                colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
-            ) {
-                MainNavTab.values().forEach { tab ->
-                    val selected = currentTab == tab
-                    Surface(
-                        selected = selected,
-                        onClick = { currentTab = tab },
-                        shape = RoundedCornerShape(24.dp),
-                        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                        contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 2.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(
-                                horizontal = if (selected) 14.dp else 10.dp,
-                                vertical = 8.dp
-                            ),
-                            verticalAlignment = Alignment.CenterVertically
+                }
+            } else {
+                HorizontalFloatingToolbar(
+                    expanded = true,
+                    floatingActionButton = {
+                        FloatingToolbarDefaults.VibrantFloatingActionButton(
+                            onClick = toggleOverlay,
+                            containerColor = if (overlayRunning) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = if (overlayRunning) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer
                         ) {
                             Icon(
-                                imageVector = tab.icon,
-                                contentDescription = stringResource(tab.titleRes),
-                                modifier = Modifier.size(20.dp)
+                                imageVector = if (overlayRunning) Icons.Default.Stop else Icons.Default.PlayArrow,
+                                contentDescription = stringResource(if (overlayRunning) R.string.stop_overlay else R.string.start_overlay)
                             )
-                            AnimatedVisibility(visible = selected) {
-                                Row {
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = stringResource(tab.titleRes),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1
-                                    )
+                        }
+                    },
+                    colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
+                ) {
+                    MainNavTab.values().forEach { tab ->
+                        val selected = currentTab == tab
+                        Surface(
+                            selected = selected,
+                            onClick = { currentTab = tab },
+                            shape = RoundedCornerShape(24.dp),
+                            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                            contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 2.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(
+                                    horizontal = if (selected) 14.dp else 10.dp,
+                                    vertical = 8.dp
+                                ),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = tab.icon,
+                                    contentDescription = stringResource(tab.titleRes),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                AnimatedVisibility(visible = selected) {
+                                    Row {
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = stringResource(tab.titleRes),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -859,6 +1044,7 @@ fun MainScreen(
     }
 }
         }
+        }
     }
 
         // Splash overlay
@@ -866,7 +1052,11 @@ fun MainScreen(
             visible = showSplash,
             exit = fadeOut(animationSpec = tween(500))
         ) {
-            SplashOverlay(versionName = versionName, buildNumber = buildNumber)
+            SplashOverlay(
+                versionName = versionName,
+                buildNumber = buildNumber,
+                useGlassIcon = themeSettings.glassUi
+            )
         }
 
         if (showChangelogSheet && !showSplash && !isSetupWizardOpen) {
@@ -1016,7 +1206,8 @@ fun MainScreen(
 @Composable
 fun SplashOverlay(
     versionName: String = "",
-    buildNumber: String = ""
+    buildNumber: String = "",
+    useGlassIcon: Boolean = false
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -1028,12 +1219,41 @@ fun SplashOverlay(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Speed,
-                    contentDescription = null,
+                Surface(
                     modifier = Modifier.size(96.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color(0xFF0F141C),
+                    border = BorderStroke(
+                        if (useGlassIcon) 1.dp else 0.75.dp,
+                        if (useGlassIcon) {
+                            Color.White.copy(alpha = 0.24f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                        }
+                    ),
+                    shadowElevation = 4.dp
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        if (useGlassIcon) {
+                            Image(
+                                painter = painterResource(R.mipmap.ic_launcher_glass_background),
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            Image(
+                                painter = painterResource(R.mipmap.ic_launcher_glass_foreground),
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Image(
+                                painter = painterResource(R.mipmap.ic_launcher_foreground),
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(16.dp))
                 Text(
                     stringResource(R.string.app_name),
@@ -1323,10 +1543,11 @@ fun OverlayControlCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-        )
+        colors = CardDefaults.cardColors(
+            containerColor = glassCardContainerColor(),
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ),
+        border = glassCardBorder()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1932,195 +2153,99 @@ fun OverlaySettingsPanel(
 
         Spacer(Modifier.height(12.dp))
 
-        // Toggle row 1: ms and temp
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            // Show ms toggle
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.show_ms), style = MaterialTheme.typography.labelMedium)
-                    Spacer(Modifier.weight(1f))
-                    Switch(
-                        checked = settings.showMs,
-                        onCheckedChange = { onChange(settings.copy(showMs = it)) },
-                        modifier = Modifier.scale(0.8f)
-                    )
-                }
-            }
-            
-            Spacer(Modifier.width(16.dp))
+        // 3x3 grid of metric toggles
+        val metricToggleRows = listOf(
+            listOf(
+                Triple(stringResource(R.string.show_ms), settings.showMs, true) to { v: Boolean -> onChange(settings.copy(showMs = v)) },
+                Triple(stringResource(R.string.battery_temp), settings.showTemp, true) to { v: Boolean -> onChange(settings.copy(showTemp = v)) },
+                Triple(stringResource(R.string.battery_level), settings.showBatteryLevel, true) to { v: Boolean -> onChange(settings.copy(showBatteryLevel = v)) }
+            ),
+            listOf(
+                Triple(stringResource(R.string.cpu_temp), settings.showCpuTemp, shizukuReady) to { v: Boolean -> onChange(settings.copy(showCpuTemp = v)) },
+                Triple(stringResource(R.string.gpu_temp), settings.showGpuTemp, shizukuReady) to { v: Boolean -> onChange(settings.copy(showGpuTemp = v)) },
+                Triple(stringResource(R.string.npu_temp), settings.showNpuTemp, shizukuReady) to { v: Boolean -> onChange(settings.copy(showNpuTemp = v)) }
+            ),
+            listOf(
+                Triple(stringResource(R.string.cpu_load), settings.showCpuLoad, shizukuReady) to { v: Boolean -> onChange(settings.copy(showCpuLoad = v)) },
+                Triple(stringResource(R.string.gpu_load), settings.showGpuLoad, shizukuReady) to { v: Boolean -> onChange(settings.copy(showGpuLoad = v)) },
+                Triple(stringResource(R.string.soc_temp), settings.showSocTemp, shizukuReady) to { v: Boolean -> onChange(settings.copy(showSocTemp = v)) }
+            )
+        )
 
-            // Battery temp toggle
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.battery_temp), style = MaterialTheme.typography.labelMedium)
-                    Spacer(Modifier.weight(1f))
-                    Switch(
-                        checked = settings.showTemp,
-                        onCheckedChange = { onChange(settings.copy(showTemp = it)) },
-                        modifier = Modifier.scale(0.8f)
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        // CPU & GPU temp toggles (Requires Shizuku)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            // CPU temp toggle
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text(stringResource(R.string.cpu_temp), style = MaterialTheme.typography.labelMedium)
-                        if (!shizukuReady) {
-                            Text(
-                                stringResource(R.string.common_requires_shizuku),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
-                            )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            metricToggleRows.forEach { rowItems ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    rowItems.forEach { (meta, onToggle) ->
+                        val (label, checked, enabled) = meta
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = when {
+                                !enabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f)
+                                checked -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+                            },
+                            border = BorderStroke(
+                                width = if (checked && enabled) 1.dp else 0.5.dp,
+                                color = when {
+                                    !enabled -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                                    checked -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                                    else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                }
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(enabled = enabled) { onToggle(!checked) }
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center
+                                ) {
+                                    if (checked && enabled) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Spacer(Modifier.width(3.dp))
+                                    }
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (checked && enabled) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                        color = when {
+                                            !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                                            checked -> MaterialTheme.colorScheme.onPrimaryContainer
+                                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
+                                    )
+                                }
+                                if (!enabled) {
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = stringResource(R.string.common_requires_shizuku),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontSize = 9.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
+                                    )
+                                }
+                            }
                         }
                     }
-                    Spacer(Modifier.weight(1f))
-                    Switch(
-                        checked = settings.showCpuTemp,
-                        enabled = shizukuReady,
-                        onCheckedChange = { onChange(settings.copy(showCpuTemp = it)) },
-                        modifier = Modifier.scale(0.8f)
-                    )
-                }
-            }
-            Spacer(Modifier.width(16.dp))
-
-            // GPU temp toggle
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text(stringResource(R.string.gpu_temp), style = MaterialTheme.typography.labelMedium)
-                        if (!shizukuReady) {
-                            Text(
-                                stringResource(R.string.common_requires_shizuku),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Switch(
-                        checked = settings.showGpuTemp,
-                        enabled = shizukuReady,
-                        onCheckedChange = { onChange(settings.copy(showGpuTemp = it)) },
-                        modifier = Modifier.scale(0.8f)
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        /**
-         * This code is the property of Romel Brosas (https://github.com/rdevz-ph/FPS-Meter-Android).
-         * If you modify or reuse this code, please give appropriate credit to the author.
-         */
-        // CPU & GPU load toggles (Requires Shizuku)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            // CPU load toggle
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text(stringResource(R.string.cpu_load), style = MaterialTheme.typography.labelMedium)
-                        if (!shizukuReady) {
-                            Text(
-                                stringResource(R.string.common_requires_shizuku),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Switch(
-                        checked = settings.showCpuLoad,
-                        enabled = shizukuReady,
-                        onCheckedChange = { onChange(settings.copy(showCpuLoad = it)) },
-                        modifier = Modifier.scale(0.8f)
-                    )
-                }
-            }
-            Spacer(Modifier.width(16.dp))
-
-            // GPU load toggle
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text(stringResource(R.string.gpu_load), style = MaterialTheme.typography.labelMedium)
-                        if (!shizukuReady) {
-                            Text(
-                                stringResource(R.string.common_requires_shizuku),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Switch(
-                        checked = settings.showGpuLoad,
-                        enabled = shizukuReady,
-                        onCheckedChange = { onChange(settings.copy(showGpuLoad = it)) },
-                        modifier = Modifier.scale(0.8f)
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        // SoC temp & Battery level toggles
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            // SoC temp toggle (Requires Shizuku - Silicon Hotspot)
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text(stringResource(R.string.soc_temp), style = MaterialTheme.typography.labelMedium)
-                        if (!shizukuReady) {
-                            Text(
-                                stringResource(R.string.common_requires_shizuku),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
-                            )
-                        }
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Switch(
-                        checked = settings.showSocTemp,
-                        enabled = shizukuReady,
-                        onCheckedChange = { onChange(settings.copy(showSocTemp = it)) },
-                        modifier = Modifier.scale(0.8f)
-                    )
-                }
-            }
-            Spacer(Modifier.width(16.dp))
-
-            // Battery level toggle
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.battery_level), style = MaterialTheme.typography.labelMedium)
-                    Spacer(Modifier.weight(1f))
-                    Switch(
-                        checked = settings.showBatteryLevel,
-                        onCheckedChange = { onChange(settings.copy(showBatteryLevel = it)) },
-                        modifier = Modifier.scale(0.8f)
-                    )
                 }
             }
         }
@@ -2436,6 +2561,7 @@ fun OverlaySettingsPanel(
             settings.showMsLabel &&
             settings.showCpuLabel &&
             settings.showGpuLabel &&
+            settings.showNpuLabel &&
             settings.showSocLabel &&
             settings.showBatLabel &&
             settings.showRamLabel &&
@@ -2467,6 +2593,7 @@ fun OverlaySettingsPanel(
                             showMsLabel = showAll,
                             showCpuLabel = showAll,
                             showGpuLabel = showAll,
+                            showNpuLabel = showAll,
                             showSocLabel = showAll,
                             showBatLabel = showAll,
                             showRamLabel = showAll,
@@ -2483,6 +2610,7 @@ fun OverlaySettingsPanel(
             Triple("MS", settings.showMsLabel) { v: Boolean -> settings.copy(showMsLabel = v) },
             Triple("CPU", settings.showCpuLabel) { v: Boolean -> settings.copy(showCpuLabel = v) },
             Triple("GPU", settings.showGpuLabel) { v: Boolean -> settings.copy(showGpuLabel = v) },
+            Triple("NPU", settings.showNpuLabel) { v: Boolean -> settings.copy(showNpuLabel = v) },
             Triple("SOC", settings.showSocLabel) { v: Boolean -> settings.copy(showSocLabel = v) },
             Triple("BAT", settings.showBatLabel) { v: Boolean -> settings.copy(showBatLabel = v) },
             Triple("RAM", settings.showRamLabel) { v: Boolean -> settings.copy(showRamLabel = v) },
@@ -2572,6 +2700,7 @@ fun OverlaySettingsPanel(
         val hasMs = settings.showFps && settings.showMs
         val hasCpu = settings.showCpuTemp
         val hasGpu = settings.showGpuTemp
+        val hasNpu = settings.showNpuTemp
         val hasCpuLoad = settings.showCpuLoad
         val hasGpuLoad = settings.showGpuLoad
         val hasSoc = settings.showSocTemp
@@ -2587,12 +2716,13 @@ fun OverlaySettingsPanel(
                 (if (hasMs) 1 else 0) +
                 (if (hasCpu || hasCpuLoad) 1 else 0) +
                 (if (hasGpu || hasGpuLoad) 1 else 0) +
+                (if (hasNpu) 1 else 0) +
                 (if (hasSoc) 1 else 0) +
                 (if (hasBattBoth) 1 else ((if (hasBatt) 1 else 0) + (if (hasBattLevel) 1 else 0))) +
                 (if (hasBattPower) 1 else 0) +
                 (if (hasSwap) 1 else 0)
 
-        val hasThermals = hasCpu || hasGpu || hasCpuLoad || hasGpuLoad || hasSoc || hasBatt || hasBattLevel || hasBattPower
+        val hasThermals = hasCpu || hasGpu || hasNpu || hasCpuLoad || hasGpuLoad || hasSoc || hasBatt || hasBattLevel || hasBattPower
         val useNextLine = !settings.singleLineOverlay && ((extraOverlayCount > 3 && hasThermals) || (hasRam && hasThermals) || (hasSwap && hasThermals))
         val isMultiLine = !settings.singleLineOverlay && (useNextLine || hasRam || hasSwap)
         val isAfterburner = settings.overlayStyle == OverlayStyle.MSI_AFTERBURNER
@@ -2688,6 +2818,13 @@ fun OverlaySettingsPanel(
                                     gpuCells.add("45%" to colorVal)
                                 }
                                 appendPreviewRow("GPU", colorGpu, gpuCells, showTag = settings.showGpuLabel)
+                            }
+
+                            // 2b. NPU row (only if NPU temp enabled)
+                            if (hasNpu) {
+                                newPreviewLine()
+                                val npuTempStr = if (settings.singleLineOverlay) "44.0°C" else "44.0 °C"
+                                appendPreviewRow("NPU", Color(0xFFC084FC), listOf(npuTempStr to colorVal), showTag = settings.showNpuLabel)
                             }
 
                             // 3. CPU row (only if CPU temp or load enabled)
@@ -2857,6 +2994,7 @@ fun OverlaySettingsPanel(
                                     }
                                     appendThermal("GPU", gpuDisplay, settings.showGpuLabel)
                                 }
+                                if (hasNpu) appendThermal("NPU", "44.0°C", settings.showNpuLabel)
                                 if (hasSoc) appendThermal("SOC", "45.2°C", settings.showSocLabel)
                                 val powerPreview = if (settings.showBatteryCurrent) "-2.4W (-600mA)" else "-2.4W"
                                 val powerSuffix = if (hasBattPower) " $powerPreview" else ""
@@ -3178,10 +3316,11 @@ fun QuickAccessCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-        )
+        colors = CardDefaults.cardColors(
+            containerColor = glassCardContainerColor(),
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ),
+        border = glassCardBorder()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3326,7 +3465,9 @@ private fun CheckForUpdatesDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = glassDialogContainerColor(),
         title = {
+            ApplyDialogGlassBlur()
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()

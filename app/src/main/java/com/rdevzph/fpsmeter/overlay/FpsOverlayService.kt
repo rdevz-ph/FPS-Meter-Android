@@ -82,6 +82,7 @@ class FpsOverlayService : Service() {
         const val EXTRA_SHOW_SOC_TEMP = "show_soc_temp"
         const val EXTRA_SHOW_CPU_TEMP = "show_cpu_temp"
         const val EXTRA_SHOW_GPU_TEMP = "show_gpu_temp"
+        const val EXTRA_SHOW_NPU_TEMP = "show_npu_temp"
         const val EXTRA_SHOW_CPU_LOAD = "show_cpu_load"
         const val EXTRA_SHOW_GPU_LOAD = "show_gpu_load"
         const val EXTRA_GRAVITY = "gravity"
@@ -106,6 +107,7 @@ class FpsOverlayService : Service() {
         const val EXTRA_SHOW_MS_LABEL = "show_ms_label"
         const val EXTRA_SHOW_CPU_LABEL = "show_cpu_label"
         const val EXTRA_SHOW_GPU_LABEL = "show_gpu_label"
+        const val EXTRA_SHOW_NPU_LABEL = "show_npu_label"
         const val EXTRA_SHOW_SOC_LABEL = "show_soc_label"
         const val EXTRA_SHOW_BAT_LABEL = "show_bat_label"
         const val EXTRA_SHOW_RAM_LABEL = "show_ram_label"
@@ -163,6 +165,7 @@ class FpsOverlayService : Service() {
     private var textSizeSp = 14f
     private var overlayAlpha = 1.0f
     private var backgroundAlpha = 0.8f
+    private var glassUiEnabled = false
     private var posX = 0
     private var posY = 100
     private var showFps = true
@@ -171,6 +174,7 @@ class FpsOverlayService : Service() {
     private var showSocTemp = false
     private var showCpuTemp = false
     private var showGpuTemp = false
+    private var showNpuTemp = false
     private var showCpuLoad = false
     private var showGpuLoad = false
     private var overlayGravity = Gravity.TOP or Gravity.START
@@ -197,6 +201,7 @@ class FpsOverlayService : Service() {
     private var showMsLabel = true
     private var showCpuLabel = true
     private var showGpuLabel = true
+    private var showNpuLabel = true
     private var showSocLabel = true
     private var showBatLabel = true
     private var showRamLabel = true
@@ -226,6 +231,7 @@ class FpsOverlayService : Service() {
     private var socTemp: Float = 0f
     private var cpuTemp: Float = 0f
     private var gpuTemp: Float = 0f
+    private var npuTemp: Float = 0f
     private var cpuLoad: Float = -1f
     private var gpuLoad: Float = -1f
     private var socThermalMonitor: SocThermalMonitor? = null
@@ -317,6 +323,7 @@ class FpsOverlayService : Service() {
         showSocTemp = saved.showSocTemp
         showCpuTemp = saved.showCpuTemp
         showGpuTemp = saved.showGpuTemp
+        showNpuTemp = saved.showNpuTemp
         showCpuLoad = saved.showCpuLoad
         showGpuLoad = saved.showGpuLoad
         overlayGravity = saved.gravity
@@ -341,6 +348,7 @@ class FpsOverlayService : Service() {
         showMsLabel = saved.showMsLabel
         showCpuLabel = saved.showCpuLabel
         showGpuLabel = saved.showGpuLabel
+        showNpuLabel = saved.showNpuLabel
         showSocLabel = saved.showSocLabel
         showBatLabel = saved.showBatLabel
         showRamLabel = saved.showRamLabel
@@ -397,6 +405,7 @@ class FpsOverlayService : Service() {
         }
 
         intent?.let { applySettings(it) }
+        glassUiEnabled = com.rdevzph.fpsmeter.ui.theme.AppThemeSettings.load(this).glassUi
 
         if (!::overlayView.isInitialized) {
             createOverlayView()
@@ -494,10 +503,12 @@ class FpsOverlayService : Service() {
                         isBubbleManuallyHidden = true
                         floatingToggleButton?.hide()
                     },
-                    initialAlpha = floatingBubbleAlpha
+                    initialAlpha = floatingBubbleAlpha,
+                    initialGlassUi = glassUiEnabled
                 )
             }
             floatingToggleButton?.setAlpha(floatingBubbleAlpha)
+            floatingToggleButton?.setGlassUi(glassUiEnabled)
             floatingToggleButton?.updateState()
             if (isBubbleManuallyHidden || (autoHideFloatingBubble && isOverlayVisible)) {
                 floatingToggleButton?.hide()
@@ -587,6 +598,14 @@ class FpsOverlayService : Service() {
             val newShowGpu = intent.getBooleanExtra(EXTRA_SHOW_GPU_TEMP, showGpuTemp)
             if (newShowGpu != showGpuTemp) {
                 showGpuTemp = newShowGpu
+                updateSocThermalMonitoring()
+            }
+        }
+        if (intent.hasExtra(EXTRA_SHOW_NPU_TEMP)) {
+            val newShowNpu = intent.getBooleanExtra(EXTRA_SHOW_NPU_TEMP, showNpuTemp)
+            if (newShowNpu != showNpuTemp) {
+                showNpuTemp = newShowNpu
+                socThermalMonitor?.setWantNpu(showNpuTemp)
                 updateSocThermalMonitoring()
             }
         }
@@ -715,6 +734,9 @@ class FpsOverlayService : Service() {
         if (intent.hasExtra(EXTRA_SHOW_GPU_LABEL)) {
             showGpuLabel = intent.getBooleanExtra(EXTRA_SHOW_GPU_LABEL, showGpuLabel)
         }
+        if (intent.hasExtra(EXTRA_SHOW_NPU_LABEL)) {
+            showNpuLabel = intent.getBooleanExtra(EXTRA_SHOW_NPU_LABEL, showNpuLabel)
+        }
         if (intent.hasExtra(EXTRA_SHOW_SOC_LABEL)) {
             showSocLabel = intent.getBooleanExtra(EXTRA_SHOW_SOC_LABEL, showSocLabel)
         }
@@ -740,15 +762,38 @@ class FpsOverlayService : Service() {
 
     private fun createOverlayBackgroundDrawable(isMultiLine: Boolean): GradientDrawable {
         val bgAlphaInt = (backgroundAlpha.coerceIn(0f, 1f) * 255).toInt()
+        val radius = if (overlayStyle == OverlayStyle.MSI_AFTERBURNER) {
+            16f
+        } else if (isMultiLine) {
+            32f
+        } else {
+            1000f
+        }
+        if (glassUiEnabled) {
+            val topAlpha = (bgAlphaInt * 0.72f).roundToInt().coerceIn(0, 255)
+            val bottomAlpha = (bgAlphaInt * 0.56f).roundToInt().coerceIn(0, 255)
+            val strokeAlpha = (backgroundAlpha.coerceIn(0f, 1f) * 76f).roundToInt().coerceIn(20, 88)
+            val colors = if (overlayStyle == OverlayStyle.MSI_AFTERBURNER) {
+                intArrayOf(
+                    Color.argb(topAlpha, 28, 36, 48),
+                    Color.argb(bottomAlpha, 14, 18, 26)
+                )
+            } else {
+                intArrayOf(
+                    Color.argb(topAlpha, 34, 38, 46),
+                    Color.argb(bottomAlpha, 16, 18, 22)
+                )
+            }
+            val strokeWidthPx = (1f * resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
+            return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors).apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = radius
+                setStroke(strokeWidthPx, Color.argb(strokeAlpha, 255, 255, 255))
+            }
+        }
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = if (overlayStyle == OverlayStyle.MSI_AFTERBURNER) {
-                16f
-            } else if (isMultiLine) {
-                32f
-            } else {
-                1000f
-            }
+            cornerRadius = radius
             val bgColor = if (overlayStyle == OverlayStyle.MSI_AFTERBURNER) {
                 Color.argb(bgAlphaInt, 20, 24, 32)
             } else {
@@ -876,6 +921,7 @@ class FpsOverlayService : Service() {
         val hasMs = showFps && showMs && fps > 0
         val hasCpu = showCpuTemp
         val hasGpu = showGpuTemp
+        val hasNpu = showNpuTemp
         val hasCpuLoad = showCpuLoad
         val hasGpuLoad = showGpuLoad
         val hasSoc = showSocTemp
@@ -891,12 +937,13 @@ class FpsOverlayService : Service() {
                 (if (hasMs) 1 else 0) +
                 (if (hasCpu || hasCpuLoad) 1 else 0) +
                 (if (hasGpu || hasGpuLoad) 1 else 0) +
+                (if (hasNpu) 1 else 0) +
                 (if (hasSoc) 1 else 0) +
                 (if (hasBattBoth) 1 else ((if (hasBatt) 1 else 0) + (if (hasBattLevel) 1 else 0))) +
                 (if (hasBattPower) 1 else 0) +
                 (if (hasSwap) 1 else 0)
 
-        val hasThermals = hasCpu || hasGpu || hasSoc || hasBatt || hasBattLevel || hasBattPower || hasCpuLoad || hasGpuLoad
+        val hasThermals = hasCpu || hasGpu || hasNpu || hasSoc || hasBatt || hasBattLevel || hasBattPower || hasCpuLoad || hasGpuLoad
         // Wrap thermals to next line if more than 3 extra overlays are enabled (> 3) OR if RAM overlay is also enabled and thermals are present
         // If singleLineOverlay is enabled, keep all metrics on a single horizontal line.
         val useNextLine = !singleLineOverlay && ((extraOverlayCount > 3 && hasThermals) || (hasRam && hasThermals) || (hasSwap && hasThermals))
@@ -989,6 +1036,17 @@ class FpsOverlayService : Service() {
                     gpuCells.add(gpuLoadStr to colorVal)
                 }
                 appendRow("GPU", colorGpu, gpuCells, showTag = showGpuLabel)
+            }
+
+            // 2b. NPU row (if NPU temp enabled)
+            if (hasNpu) {
+                newLine()
+                val npuTempStr = if (npuTemp > 0f) {
+                    if (singleLineOverlay) String.format(Locale.US, "%.1f°C", npuTemp) else String.format(Locale.US, "%.1f °C", npuTemp)
+                } else {
+                    if (singleLineOverlay) "--°C" else "-- °C"
+                }
+                appendRow("NPU", Color.parseColor("#C084FC"), listOf(npuTempStr to colorVal), showTag = showNpuLabel)
             }
 
             // 3. CPU row (if CPU temp or CPU load enabled)
@@ -1227,6 +1285,10 @@ class FpsOverlayService : Service() {
                     else -> if (gpuTemp > 0f) "${gpuTemp}°C" else "--°C"
                 }
                 appendThermal("GPU", gpuDisplay, showGpuLabel)
+            }
+            if (hasNpu) {
+                val npuDisplay = if (npuTemp > 0f) "${npuTemp}°C" else "--°C"
+                appendThermal("NPU", npuDisplay, showNpuLabel)
             }
             if (hasSoc) {
                 val socDisplay = if (socTemp > 0f) "${socTemp}°C" else "--°C"
@@ -1574,15 +1636,17 @@ class FpsOverlayService : Service() {
     }
 
     private fun updateSocThermalMonitoring() {
-        val anyShizukuTempNeeded = showSocTemp || showCpuTemp || showGpuTemp || FpsRecordingManager.isRecordingActive()
+        val anyShizukuTempNeeded = showSocTemp || showCpuTemp || showGpuTemp || showNpuTemp || FpsRecordingManager.isRecordingActive()
         if (anyShizukuTempNeeded) {
             if (socThermalMonitor == null) {
                 socThermalMonitor = SocThermalMonitor(
                     useRoot = useRoot,
+                    wantNpu = showNpuTemp,
                     onSnapshotUpdate = { snapshot ->
                         socTemp = snapshot.soc ?: 0f
                         cpuTemp = snapshot.cpu ?: 0f
                         gpuTemp = snapshot.gpu ?: 0f
+                        npuTemp = snapshot.npu ?: 0f
                         if (isOverlayVisible) {
                             updateOverlayText()
                         }
@@ -1592,11 +1656,14 @@ class FpsOverlayService : Service() {
                         if (socTemp != 0f) { socTemp = 0f; changed = true }
                         if (cpuTemp != 0f) { cpuTemp = 0f; changed = true }
                         if (gpuTemp != 0f) { gpuTemp = 0f; changed = true }
+                        if (npuTemp != 0f) { npuTemp = 0f; changed = true }
                         if (changed && isOverlayVisible) {
                             updateOverlayText()
                         }
                     }
                 )
+            } else {
+                socThermalMonitor?.setWantNpu(showNpuTemp)
             }
             socThermalMonitor?.start()
         } else {
@@ -1605,6 +1672,7 @@ class FpsOverlayService : Service() {
             socTemp = 0f
             cpuTemp = 0f
             gpuTemp = 0f
+            npuTemp = 0f
             if (isOverlayVisible) {
                 updateOverlayText()
             }

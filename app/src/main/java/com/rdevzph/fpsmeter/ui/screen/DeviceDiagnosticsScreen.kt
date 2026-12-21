@@ -117,6 +117,7 @@ data class DeviceDiagnosticData(
     val surfaceFlingerRefreshRate: String = "",
     val shizukuCpuTemp: String = "",
     val shizukuGpuTemp: String = "",
+    val shizukuNpuTemp: String = "",
     val shizukuSocTemp: String = "",
     val shizukuCpuLoad: String = "",
     val shizukuGpuLoad: String = "",
@@ -418,6 +419,9 @@ fun DeviceDiagnosticsScreen(
                 }
                 if (diagnosticData.shizukuGpuTemp.isNotEmpty()) {
                     thermalItems.add(DiagnosticItem("GPU Sensor$providerTag", diagnosticData.shizukuGpuTemp))
+                }
+                if (diagnosticData.shizukuNpuTemp.isNotEmpty()) {
+                    thermalItems.add(DiagnosticItem("NPU Sensor$providerTag", diagnosticData.shizukuNpuTemp))
                 }
                 if (diagnosticData.shizukuSocTemp.isNotEmpty()) {
                     thermalItems.add(DiagnosticItem("SoC Unified$providerTag", diagnosticData.shizukuSocTemp))
@@ -900,6 +904,7 @@ private suspend fun fetchDiagnostics(context: Context): DeviceDiagnosticData = w
     var surfaceFlingerRefreshRate = ""
     var shizukuCpuTemp = ""
     var shizukuGpuTemp = ""
+    var shizukuNpuTemp = ""
     var shizukuSocTemp = ""
     var shizukuCpuLoad = ""
     var shizukuGpuLoad = ""
@@ -960,7 +965,7 @@ private suspend fun fetchDiagnostics(context: Context): DeviceDiagnosticData = w
             null
         }
 
-        if (snapshot == null || snapshot.gpu == null || snapshot.cpu == null) {
+        if (snapshot == null || snapshot.gpu == null || snapshot.cpu == null || snapshot.npu == null) {
             val sysfsOutput = runPrivilegedShell(
                 "for f in /sys/class/thermal/thermal_zone*; do echo \"$(cat \$f/type 2>/dev/null):$(cat \$f/temp 2>/dev/null)\"; done"
             )
@@ -973,7 +978,10 @@ private suspend fun fetchDiagnostics(context: Context): DeviceDiagnosticData = w
         if (snapshot != null) {
             snapshot.cpu?.let { shizukuCpuTemp = "${it}°C" }
             snapshot.gpu?.let { shizukuGpuTemp = "${it}°C" }
+            shizukuNpuTemp = snapshot.npu?.let { "${it}°C" } ?: "Not detected"
             snapshot.soc?.let { shizukuSocTemp = "${it}°C" }
+        } else {
+            shizukuNpuTemp = "Not detected"
         }
     }
 
@@ -1029,6 +1037,7 @@ private suspend fun fetchDiagnostics(context: Context): DeviceDiagnosticData = w
         surfaceFlingerRefreshRate = surfaceFlingerRefreshRate,
         shizukuCpuTemp = shizukuCpuTemp,
         shizukuGpuTemp = shizukuGpuTemp,
+        shizukuNpuTemp = shizukuNpuTemp,
         shizukuSocTemp = shizukuSocTemp,
         shizukuCpuLoad = shizukuCpuLoad,
         shizukuGpuLoad = shizukuGpuLoad,
@@ -1113,6 +1122,7 @@ private fun formatMarkdownReport(d: DeviceDiagnosticData): String {
     sb.appendLine("- **Power Save Mode:** ${if (d.powerSaveMode) "Active" else "Inactive"}")
     if (d.shizukuCpuTemp.isNotEmpty()) sb.appendLine("- **CPU Temp$providerTag:** ${d.shizukuCpuTemp}")
     if (d.shizukuGpuTemp.isNotEmpty()) sb.appendLine("- **GPU Temp$providerTag:** ${d.shizukuGpuTemp}")
+    if (d.shizukuNpuTemp.isNotEmpty()) sb.appendLine("- **NPU Temp$providerTag:** ${d.shizukuNpuTemp}")
     if (d.shizukuSocTemp.isNotEmpty()) sb.appendLine("- **SoC Temp$providerTag:** ${d.shizukuSocTemp}")
     sb.appendLine()
     sb.appendLine("### Privileged Access & Operating Mode")
