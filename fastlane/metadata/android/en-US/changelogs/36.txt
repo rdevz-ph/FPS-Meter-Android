@@ -1,0 +1,3 @@
+- Added a Game Analytics screenshot export with a Report Preview dialog to save the summary and charts as an Image (PNG) or PDF.
+- Fixed CPU, GPU, NPU, and SoC temperatures dropping to --°C under heavy load (90°C+) by keeping live critical Thermal HAL readings and tolerating brief shell timeouts.
+- Fixed the floating bubble menu showing a stale previously recorded game name when switching to another game without recording enabled.

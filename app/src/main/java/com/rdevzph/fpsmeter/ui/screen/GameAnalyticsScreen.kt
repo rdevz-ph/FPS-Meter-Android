@@ -4,21 +4,30 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -27,16 +36,23 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -46,6 +62,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.rdevzph.fpsmeter.R
 import com.rdevzph.fpsmeter.model.FpsSessionRecord
+import com.rdevzph.fpsmeter.ui.theme.ApplyDialogGlassBlur
+import com.rdevzph.fpsmeter.ui.theme.glassDialogContainerColor
 import com.rdevzph.fpsmeter.util.BenchmarkCardGenerator
 import com.rdevzph.fpsmeter.viewmodel.OverlaySettings
 import kotlinx.coroutines.Dispatchers
@@ -76,6 +94,13 @@ fun GameAnalyticsScreen(
     var showFilterMenu by remember { mutableStateOf(false) }
     var sessionToDelete by remember { mutableStateOf<FpsSessionRecord?>(null) }
     var sessionToShare by remember { mutableStateOf<FpsSessionRecord?>(null) }
+
+    // Screenshot / PDF capture state for the analytics report (Summary + Charts + Footer Watermark)
+    val reportGraphicsLayer = rememberGraphicsLayer()
+    var isCapturingReport by remember { mutableStateOf(false) }
+    var pendingReportBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var previewReportBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var previewDefaultPdf by remember { mutableStateOf(false) }
 
     // Chart visibility & recording settings (synced with OverlaySettings)
     var chartSettings by remember { mutableStateOf(OverlaySettings.load(context)) }
@@ -207,6 +232,92 @@ fun GameAnalyticsScreen(
         }
     }
 
+    // Image (PNG) Export Launcher
+    val saveImageLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/png")
+    ) { uri: Uri? ->
+        val bmp = pendingReportBitmap
+        pendingReportBitmap = null
+        if (uri != null && bmp != null) {
+            coroutineScope.launch(Dispatchers.IO) {
+                try {
+                    context.contentResolver.openOutputStream(uri)?.use { os ->
+                        bmp.compress(Bitmap.CompressFormat.PNG, 100, os)
+                    }
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, context.getString(R.string.image_saved_toast), Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, context.getString(R.string.export_report_failed_toast, e.message ?: ""), Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
+
+    // PDF Export Launcher
+    val savePdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri: Uri? ->
+        val bmp = pendingReportBitmap
+        pendingReportBitmap = null
+        if (uri != null && bmp != null) {
+            coroutineScope.launch(Dispatchers.IO) {
+                try {
+                    val pageWidth = 595
+                    val pageHeight = max(1, (pageWidth.toFloat() * bmp.height / max(1, bmp.width)).roundToInt())
+                    val pdfDocument = PdfDocument()
+                    val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create()
+                    val page = pdfDocument.startPage(pageInfo)
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                    page.canvas.drawBitmap(bmp, null, Rect(0, 0, pageWidth, pageHeight), paint)
+                    pdfDocument.finishPage(page)
+                    context.contentResolver.openOutputStream(uri)?.use { os ->
+                        pdfDocument.writeTo(os)
+                    }
+                    pdfDocument.close()
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, context.getString(R.string.pdf_saved_toast), Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, context.getString(R.string.export_report_failed_toast, e.message ?: ""), Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
+
+    fun launchSaveReportFile(bmp: Bitmap, asPdf: Boolean) {
+        pendingReportBitmap = bmp
+        val cleanName = game.appName.replace("[^a-zA-Z0-9_-]".toRegex(), "_")
+        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        if (asPdf) {
+            savePdfLauncher.launch("fps_report_${cleanName}_$timestamp.pdf")
+        } else {
+            saveImageLauncher.launch("fps_report_${cleanName}_$timestamp.png")
+        }
+    }
+
+    fun triggerExportReport(asPdf: Boolean) {
+        coroutineScope.launch {
+            try {
+                isCapturingReport = true
+                // Wait two frames so Chart Settings hides and Game Title + Watermark render into GraphicsLayer
+                withFrameNanos { }
+                withFrameNanos { }
+                val bmp = reportGraphicsLayer.toImageBitmap().asAndroidBitmap()
+                isCapturingReport = false
+                previewDefaultPdf = asPdf
+                previewReportBitmap = bmp
+            } catch (e: Exception) {
+                isCapturingReport = false
+                Toast.makeText(context, context.getString(R.string.export_report_failed_toast, e.message ?: ""), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     // CSV Document Export Launcher
     val saveCsvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv")
@@ -265,6 +376,84 @@ fun GameAnalyticsScreen(
                 }
             }
         }
+    }
+
+    // Report Image / PDF Preview Dialog before saving
+    previewReportBitmap?.let { bmp ->
+        AlertDialog(
+            onDismissRequest = { previewReportBitmap = null },
+            containerColor = glassDialogContainerColor(),
+            title = {
+                ApplyDialogGlassBlur()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = if (previewDefaultPdf) Icons.Default.PictureAsPdf else Icons.Default.Image,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.analytics_report_preview),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            text = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                            RoundedCornerShape(12.dp)
+                        )
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.FillWidth,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            previewReportBitmap = null
+                            launchSaveReportFile(bmp, asPdf = !previewDefaultPdf)
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(if (previewDefaultPdf) "PNG" else "PDF")
+                    }
+                    Button(
+                        onClick = {
+                            previewReportBitmap = null
+                            launchSaveReportFile(bmp, asPdf = previewDefaultPdf)
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (previewDefaultPdf) "Save PDF" else "Save PNG")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { previewReportBitmap = null }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
+            shape = RoundedCornerShape(20.dp)
+        )
     }
 
     // Delete single session confirmation dialog
@@ -465,6 +654,23 @@ fun GameAnalyticsScreen(
                     onDismissRequest = { showExportMenu = false }
                 ) {
                     DropdownMenuItem(
+                        text = { Text(stringResource(R.string.save_as_image)) },
+                        leadingIcon = { Icon(Icons.Default.Image, contentDescription = null) },
+                        onClick = {
+                            showExportMenu = false
+                            triggerExportReport(asPdf = false)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.save_as_pdf)) },
+                        leadingIcon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null) },
+                        onClick = {
+                            showExportMenu = false
+                            triggerExportReport(asPdf = true)
+                        }
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
                         text = { Text(stringResource(R.string.save_csv)) },
                         leadingIcon = { Icon(Icons.Default.Save, contentDescription = null) },
                         onClick = {
@@ -491,30 +697,56 @@ fun GameAnalyticsScreen(
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Card 1: Performance Summary Card
+            // Exportable report container (Summary + FPS/Temp Chart + Frame Time + Footer Watermark, excluding Recorded Sessions & Chart Settings)
             item {
-                PerformanceSummaryCard(
-                    stats = analyticsStats,
-                    appName = game.appName,
-                    packageName = game.packageName
-                )
-            }
-
-            // Card 2: FPS, Temperature, Power & Load Timeline Chart (with collapsible Chart Settings)
-            item {
-                FpsTemperatureChartCard(
-                    stats = analyticsStats,
-                    chartSettings = chartSettings,
-                    onChartSettingsChange = updateChartSettings
-                )
-            }
-
-            // Card 3: Frame Time (ms) Chart
-            if (chartSettings.chartShowFrameTime) {
-                item {
-                    FrameTimeChartCard(
-                        stats = analyticsStats
+                val captureBgColor = MaterialTheme.colorScheme.background
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .drawWithContent {
+                            reportGraphicsLayer.record {
+                                this@drawWithContent.drawContent()
+                            }
+                            drawLayer(reportGraphicsLayer)
+                        }
+                        .then(
+                            if (isCapturingReport) {
+                                Modifier
+                                    .background(captureBgColor)
+                                    .padding(14.dp)
+                            } else {
+                                Modifier
+                            }
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Card 1: Performance Summary Card
+                    PerformanceSummaryCard(
+                        stats = analyticsStats,
+                        appName = game.appName,
+                        packageName = game.packageName,
+                        showGameTitle = isCapturingReport
                     )
+
+                    // Card 2: FPS, Temperature, Power & Load Timeline Chart (Chart Settings hidden during capture)
+                    FpsTemperatureChartCard(
+                        stats = analyticsStats,
+                        chartSettings = chartSettings,
+                        onChartSettingsChange = updateChartSettings,
+                        showChartSettings = !isCapturingReport
+                    )
+
+                    // Card 3: Frame Time (ms) Chart
+                    if (chartSettings.chartShowFrameTime) {
+                        FrameTimeChartCard(
+                            stats = analyticsStats
+                        )
+                    }
+
+                    // Small footer watermark shown only in exported Image / PDF
+                    if (isCapturingReport) {
+                        AnalyticsReportFooterWatermark()
+                    }
                 }
             }
 
@@ -622,7 +854,8 @@ data class AnalyticsData(
 private fun PerformanceSummaryCard(
     stats: AnalyticsData,
     appName: String,
-    packageName: String
+    packageName: String,
+    showGameTitle: Boolean = false
 ) {
     val hasSocTemps = stats.maxCpuTemp > 0f || stats.maxGpuTemp > 0f
 
@@ -641,6 +874,16 @@ private fun PerformanceSummaryCard(
                 AppIconImage(packageName = packageName, appName = appName, modifier = Modifier.size(32.dp))
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
+                    if (showGameTitle) {
+                        Text(
+                            text = appName,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Text(
                         text = stats.label,
                         style = MaterialTheme.typography.bodySmall,
@@ -859,7 +1102,8 @@ private fun MetricTile(
 private fun FpsTemperatureChartCard(
     stats: AnalyticsData,
     chartSettings: OverlaySettings,
-    onChartSettingsChange: (OverlaySettings) -> Unit
+    onChartSettingsChange: (OverlaySettings) -> Unit,
+    showChartSettings: Boolean = true
 ) {
     var touchX by remember { mutableStateOf<Float?>(null) }
     var chartBoxWidthPx by remember { mutableStateOf(0f) }
@@ -1199,47 +1443,91 @@ private fun FpsTemperatureChartCard(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-            Spacer(Modifier.height(6.dp))
+            if (showChartSettings) {
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                Spacer(Modifier.height(6.dp))
 
-            // Collapsible Chart Settings row (matching Overlay Settings style)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { chartSettingsExpanded = !chartSettingsExpanded }
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    Icons.Default.Tune,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.chart_settings),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.weight(1f))
-                Icon(
-                    if (chartSettingsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+                // Collapsible Chart Settings row (matching Overlay Settings style)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { chartSettingsExpanded = !chartSettingsExpanded }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.Tune,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.chart_settings),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Icon(
+                        if (chartSettingsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
-            if (chartSettingsExpanded) {
-                Spacer(Modifier.height(8.dp))
-                ChartSettingsPanel(
-                    settings = chartSettings,
-                    onChange = onChartSettingsChange
-                )
+                if (chartSettingsExpanded) {
+                    Spacer(Modifier.height(8.dp))
+                    ChartSettingsPanel(
+                        settings = chartSettings,
+                        onChange = onChartSettingsChange
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun AnalyticsReportFooterWatermark() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp, bottom = 2.dp, start = 4.dp, end = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Surface(
+                modifier = Modifier.size(15.dp),
+                shape = RoundedCornerShape(4.dp),
+                color = Color(0xFF0F141C)
+            ) {
+                Image(
+                    painter = painterResource(R.mipmap.ic_launcher_foreground),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = "${stringResource(R.string.app_name)} • ${Build.MODEL}",
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                textAlign = TextAlign.Center
+            )
+        }
+        Text(
+            text = stringResource(R.string.report_watermark_source),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+            textAlign = TextAlign.Center
+        )
     }
 }
 

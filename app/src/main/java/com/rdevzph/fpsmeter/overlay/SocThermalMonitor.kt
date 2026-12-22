@@ -79,11 +79,13 @@ class SocThermalMonitor(
         Log.d(TAG, "Starting SoC thermal monitor...")
 
         pollJob = coroutineScope.launch {
+            var consecutiveMisses = 0
             while (isActive) {
                 try {
                     val isReady = isPrivilegedReady()
 
                     if (!isReady) {
+                        consecutiveMisses = 0
                         withContext(Dispatchers.Main) { onUnavailable() }
                         delay(POLL_INTERVAL_MS * 2)
                         continue
@@ -91,6 +93,7 @@ class SocThermalMonitor(
 
                     val snapshot = readThermalSnapshot()
                     if (snapshot != null && (snapshot.soc != null || snapshot.cpu != null || snapshot.gpu != null || snapshot.npu != null)) {
+                        consecutiveMisses = 0
                         val roundedSnapshot = ThermalSnapshot(
                             soc = roundTemp(snapshot.soc),
                             cpu = roundTemp(snapshot.cpu),
@@ -99,13 +102,19 @@ class SocThermalMonitor(
                         )
                         withContext(Dispatchers.Main) { onSnapshotUpdate(roundedSnapshot) }
                     } else {
-                        withContext(Dispatchers.Main) { onUnavailable() }
+                        consecutiveMisses++
+                        if (consecutiveMisses >= 3) {
+                            withContext(Dispatchers.Main) { onUnavailable() }
+                        }
                     }
                 } catch (e: CancellationException) {
                     break
                 } catch (e: Exception) {
                     Log.e(TAG, "Error polling SoC temperature", e)
-                    withContext(Dispatchers.Main) { onUnavailable() }
+                    consecutiveMisses++
+                    if (consecutiveMisses >= 3) {
+                        withContext(Dispatchers.Main) { onUnavailable() }
+                    }
                 }
 
                 delay(POLL_INTERVAL_MS)
@@ -206,8 +215,8 @@ class SocThermalMonitor(
                 val name = (matcher.group(3) ?: "").trim().lowercase()
                 val status = matcher.group(4)?.toIntOrNull() ?: 0
 
-                // Ignore shutdown/tripped cached latch (status 4) when normal readings exist
-                if (status == 4) continue
+                // Only ignore THROTTLING_SHUTDOWN (6); keep CRITICAL (4) and EMERGENCY (5) live readings
+                if (status >= 6) continue
                 if (value !in 20.0f..115.0f) continue
                 if (type == TYPE_BATTERY || type == TYPE_SKIN || type == TYPE_BCL_PERCENTAGE) continue
                 if (isExcludedZone(name)) continue

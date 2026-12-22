@@ -276,4 +276,23 @@ class SocThermalMonitorTest {
         assertEquals(42.0f, combined.gpu!!, 0.05f)
         assertEquals(44.9f, combined.npu!!, 0.05f)
     }
+
+    @Test
+    fun testHighLoadCriticalStatus4_isNotDropped() {
+        val sampleHal = """
+            Current temperatures from HAL:
+            	Temperature{mValue=92.4, mType=0, mName=CPU, mStatus=4}
+            	Temperature{mValue=90.8, mType=1, mName=GPU, mStatus=4}
+            	Temperature{mValue=91.2, mType=9, mName=NPU, mStatus=4}
+            	Temperature{mValue=92.4, mType=13, mName=SOC, mStatus=4}
+            Current cooling devices from HAL:
+        """.trimIndent()
+
+        val snapshot = monitor.parseThermalServiceSnapshot(sampleHal)
+        assertNotNull(snapshot)
+        assertEquals(92.4f, snapshot!!.cpu!!, 0.05f)
+        assertEquals(90.8f, snapshot.gpu!!, 0.05f)
+        assertEquals(91.2f, snapshot.npu!!, 0.05f)
+        assertEquals(92.4f, snapshot.soc!!, 0.05f)
+    }
 }

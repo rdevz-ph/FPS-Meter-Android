@@ -4,6 +4,17 @@ All notable changes to the FPS Meter project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v4.4] - 2026-12-22
+
+### Added
+- Added a Game Analytics screenshot export with a scrollable Report Preview dialog to save the summary card and charts (excluding Recorded Sessions and Chart Settings) as an Image (PNG) or PDF.
+
+### Fixed
+- Fixed CPU, GPU, NPU, and SoC temperature readings dropping to `--°C` during heavy load (such as 90°C+ shader compilation) by keeping live critical and emergency Thermal HAL readings and adding a three-poll grace period for transient shell timeouts.
+- Fixed the floating assistive bubble menu showing a stale previously recorded game name when switching to another game without recording enabled ([#85](https://github.com/rdevz-ph/FPS-Meter-Android/issues/85)).
+
+---
+
 ## [v4.3] - 2026-12-21
 
 ### Added
@@ -450,6 +461,7 @@ Requested in [#47](https://github.com/rdevz-ph/FPS-Meter-Android/issues/47).
 
 ---
 
+[v4.4]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.4
 [v4.3]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.3
 [v4.2]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.2
 [v4.1]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.1

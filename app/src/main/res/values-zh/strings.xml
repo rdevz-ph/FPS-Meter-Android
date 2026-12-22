@@ -423,6 +423,13 @@
     <string name="save_csv">保存 .csv</string>
     <string name="csv_saved_toast">CSV 文件已保存</string>
     <string name="csv_failed_toast">保存 CSV 失败：%s</string>
+    <string name="save_as_image">保存为图片 (PNG)</string>
+    <string name="save_as_pdf">保存为 PDF</string>
+    <string name="analytics_report_preview">报告预览</string>
+    <string name="image_saved_toast">图片保存成功</string>
+    <string name="pdf_saved_toast">PDF 保存成功</string>
+    <string name="export_report_failed_toast">导出失败：%s</string>
+    <string name="report_watermark_source">由 FPS Meter 生成 • github.com/rdevz-ph/FPS-Meter-Android</string>
     <string name="total_play_time">累计时长：%s</string>
     <string name="session_count_label">%d 次会话</string>
     <string name="last_played_label">最近运行：%s</string>
