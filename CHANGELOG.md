@@ -4,6 +4,19 @@ All notable changes to the FPS Meter project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v4.5] - 2026-12-23
+
+### Added
+- Added a leaderboard view in the History tab with Avg FPS, Peak FPS, Playtime, and Recent sort chips, rank badges, and relative performance bars to compare how recorded games perform.
+
+### Changed
+- Made the Target Apps list in the Games tab collapsible and collapsed by default (auto-expanding when searching or selecting a filter chip) to avoid accidental taps near the bottom navigation bar.
+
+### Fixed
+- Fixed an issue where auto-recording stayed active even after turning off Auto-Record All or a game's individual recording toggle because an ongoing session was not ended when the toggle was disabled.
+
+---
+
 ## [v4.4] - 2026-12-22
 
 ### Added
@@ -461,6 +474,7 @@ Requested in [#47](https://github.com/rdevz-ph/FPS-Meter-Android/issues/47).
 
 ---
 
+[v4.5]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.5
 [v4.4]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.4
 [v4.3]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.3
 [v4.2]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.2

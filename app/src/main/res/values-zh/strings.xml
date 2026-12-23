@@ -279,6 +279,10 @@
     <string name="summary_avg_fps">平均 FPS</string>
     <string name="summary_peak_fps">峰值 FPS</string>
     <string name="search_recorded">搜索已记录的游戏...</string>
+    <string name="leaderboard_sort_avg_fps">平均帧率</string>
+    <string name="leaderboard_sort_peak_fps">峰值帧率</string>
+    <string name="leaderboard_sort_playtime">时长</string>
+    <string name="leaderboard_sort_recent">最近</string>
     <string name="no_session_logs">暂无会话记录</string>
     <string name="no_session_logs_desc">在“游戏”标签页中为任意目标游戏或应用启用逐游戏记录。你的会话将以零延迟记录平均、峰值和最低帧率。</string>
     <string name="configure_games">配置游戏</string>

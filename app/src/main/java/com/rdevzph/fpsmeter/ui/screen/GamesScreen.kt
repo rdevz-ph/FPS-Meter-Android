@@ -60,6 +60,7 @@ fun GamesScreen(
     val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
     var filterMode by remember { mutableStateOf(0) } // 0: All, 1: User Apps, 2: Auto-Start, 3: Recording
+    var isAppListExpanded by remember { mutableStateOf(false) }
     var appToConfirmRecording by remember { mutableStateOf<FpsViewModel.AppInfo?>(null) }
     var showAutoRecordAllDialog by remember { mutableStateOf(false) }
 
@@ -407,7 +408,10 @@ fun GamesScreen(
         item {
             OutlinedTextField(
                 value = searchQuery,
-                onValueChange = { searchQuery = it },
+                onValueChange = {
+                    searchQuery = it
+                    if (it.isNotBlank()) isAppListExpanded = true
+                },
                 placeholder = { Text(stringResource(R.string.search_apps)) },
                 singleLine = true,
                 leadingIcon = {
@@ -435,22 +439,34 @@ fun GamesScreen(
             ) {
                 FilterChip(
                     selected = filterMode == 0,
-                    onClick = { filterMode = 0 },
+                    onClick = {
+                        filterMode = 0
+                        isAppListExpanded = true
+                    },
                     label = { Text(stringResource(R.string.filter_all), style = MaterialTheme.typography.labelSmall) }
                 )
                 FilterChip(
                     selected = filterMode == 1,
-                    onClick = { filterMode = 1 },
+                    onClick = {
+                        filterMode = 1
+                        isAppListExpanded = true
+                    },
                     label = { Text(stringResource(R.string.filter_user_apps), style = MaterialTheme.typography.labelSmall) }
                 )
                 FilterChip(
                     selected = filterMode == 2,
-                    onClick = { filterMode = 2 },
+                    onClick = {
+                        filterMode = 2
+                        isAppListExpanded = true
+                    },
                     label = { Text(stringResource(R.string.filter_auto, settings.autoStartPackages.size), style = MaterialTheme.typography.labelSmall) }
                 )
                 FilterChip(
                     selected = filterMode == 3,
-                    onClick = { filterMode = 3 },
+                    onClick = {
+                        filterMode = 3
+                        isAppListExpanded = true
+                    },
                     label = {
                         Text(
                             if (settings.autoRecordAll) stringResource(R.string.filter_rec_all) else stringResource(R.string.filter_rec, settings.recordingPackages.size),
@@ -461,55 +477,77 @@ fun GamesScreen(
             }
         }
 
-        // Target Apps List Header
+        // Collapsible Target Apps List Header
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                border = androidx.compose.foundation.BorderStroke(
+                    0.75.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { isAppListExpanded = !isAppListExpanded }
             ) {
-                Text(
-                    text = stringResource(R.string.target_apps, filteredApps.size),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = if (settings.autoRecordAll) stringResource(R.string.target_apps_hint_auto) else stringResource(R.string.target_apps_hint_rec),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        // List of Apps
-        if (isLoading && shimmerBrush != null) {
-            items(7) {
-                AppCardSkeleton(shimmerBrush)
-            }
-        } else if (filteredApps.isEmpty()) {
-            item {
-                Box(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 40.dp),
-                    contentAlignment = Alignment.Center
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        stringResource(R.string.no_apps_match),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.target_apps, filteredApps.size),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = if (settings.autoRecordAll) stringResource(R.string.target_apps_hint_auto) else stringResource(R.string.target_apps_hint_rec),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        imageVector = if (isAppListExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-        } else {
-            items(filteredApps, key = { it.packageName }) { app ->
+        }
+
+        // List of Apps (collapsed by default to prevent accidental taps near the bottom navigation bar)
+        if (isAppListExpanded) {
+            if (isLoading && shimmerBrush != null) {
+                items(7) {
+                    AppCardSkeleton(shimmerBrush)
+                }
+            } else if (filteredApps.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 40.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            stringResource(R.string.no_apps_match),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                items(filteredApps, key = { it.packageName }) { app ->
                 val isAutoStart = settings.autoStartPackages.contains(app.packageName)
                 val isRecording = settings.recordingPackages.contains(app.packageName)
 
@@ -622,6 +660,7 @@ fun GamesScreen(
                         }
                     }
                 }
+            }
             }
         }
     }

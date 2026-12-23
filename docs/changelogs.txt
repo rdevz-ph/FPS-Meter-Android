@@ -1,4 +1,9 @@
-## Version 4.4 | Latest Release | December 22, 2026
+## Version 4.5 | Latest Release | December 23, 2026
+- Added a leaderboard view in the History tab with Avg FPS, Peak FPS, Playtime, and Recent sort chips, rank badges, and relative performance bars.
+- Made the Target Apps list in the Games tab collapsible and collapsed by default to avoid accidental taps near the bottom navigation bar.
+- Fixed an issue where auto-recording stayed active even after turning off Auto-Record All or a game's individual recording toggle because an ongoing session was not ended when disabled.
+
+## Version 4.4 | December 22, 2026
 - Added a Game Analytics screenshot export with a scrollable Report Preview dialog to save the summary card and charts as an Image (PNG) or PDF.
 - Fixed CPU, GPU, NPU, and SoC temperature readings dropping to --°C under heavy load (90°C+) by keeping live critical and emergency Thermal HAL readings and tolerating brief shell timeouts.
 - Fixed the floating assistive bubble menu showing a stale previously recorded game name when switching to another game without recording enabled (#85).

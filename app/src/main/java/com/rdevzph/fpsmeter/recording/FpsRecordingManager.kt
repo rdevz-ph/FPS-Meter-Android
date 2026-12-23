@@ -69,18 +69,21 @@ object FpsRecordingManager {
         // If we are currently recording an active session
         if (activePackage != null) {
             val recordingPkg = activePackage!!
+            val isStillEnabled = settings.autoRecordAll || settings.recordingPackages.contains(recordingPkg)
             // Check if foreground package explicitly switched to a different non-exempt app
             val isExplicitlyDifferentApp = currentPackage != null &&
                     currentPackage != recordingPkg &&
                     currentPackage != context.packageName &&
                     !isSystemTransientPackage(currentPackage)
 
-            if (isExplicitlyDifferentApp) {
-                // User navigated away to a different app: end current session
+            if (!isStillEnabled || isExplicitlyDifferentApp) {
+                // Recording was turned off for this app, or user navigated away to a different app
                 endCurrentSession(context)
-                userStoppedPackage = null
-                // If the new app is also a recorded game, fall through to start a session for it
-                if (!settings.autoRecordAll && !settings.recordingPackages.contains(currentPackage)) {
+                if (isExplicitlyDifferentApp) {
+                    userStoppedPackage = null
+                }
+                // If the current app is also eligible for recording, fall through to start a session for it
+                if (currentPackage == null || (!settings.autoRecordAll && !settings.recordingPackages.contains(currentPackage))) {
                     return
                 }
             } else {

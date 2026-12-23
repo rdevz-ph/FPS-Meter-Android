@@ -279,6 +279,10 @@
     <string name="summary_avg_fps">Avg FPS</string>
     <string name="summary_peak_fps">Peak FPS</string>
     <string name="search_recorded">Search recorded games...</string>
+    <string name="leaderboard_sort_avg_fps">Avg FPS</string>
+    <string name="leaderboard_sort_peak_fps">Peak FPS</string>
+    <string name="leaderboard_sort_playtime">Playtime</string>
+    <string name="leaderboard_sort_recent">Recent</string>
     <string name="no_session_logs">No Session Logs Yet</string>
     <string name="no_session_logs_desc">Enable per-game recording on any target game or app in the Games tab. Your sessions will record average, peak, and low FPS with zero lag.</string>
     <string name="configure_games">Configure Games</string>

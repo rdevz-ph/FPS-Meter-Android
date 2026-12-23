@@ -777,11 +777,22 @@ class FpsViewModel(
             updatedSet.remove(pkg)
         }
         updateSettings(current.copy(recordingPackages = updatedSet))
+        if (!enable && !current.autoRecordAll && FpsRecordingManager.getActivePackage() == pkg) {
+            FpsRecordingManager.endCurrentSession(context)
+            refreshSessions()
+        }
     }
 
     fun setAutoRecordAll(enabled: Boolean) {
         val current = _settings.value
         updateSettings(current.copy(autoRecordAll = enabled))
+        if (!enabled) {
+            val activePkg = FpsRecordingManager.getActivePackage()
+            if (activePkg != null && !current.recordingPackages.contains(activePkg)) {
+                FpsRecordingManager.endCurrentSession(context)
+                refreshSessions()
+            }
+        }
     }
 
     fun deleteSession(sessionId: String) {

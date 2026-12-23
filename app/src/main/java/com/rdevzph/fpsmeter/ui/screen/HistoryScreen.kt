@@ -2,13 +2,14 @@ package com.rdevzph.fpsmeter.ui.screen
 
 import android.util.LruCache
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,12 +33,21 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.rdevzph.fpsmeter.R
 import com.rdevzph.fpsmeter.model.FpsSessionRecord
+import com.rdevzph.fpsmeter.ui.theme.glassCardBorder
+import com.rdevzph.fpsmeter.ui.theme.glassCardContainerColor
 import com.rdevzph.fpsmeter.util.BenchmarkCardGenerator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.*
+
+enum class HistorySortMode(val labelRes: Int) {
+    AVG_FPS(R.string.leaderboard_sort_avg_fps),
+    PEAK_FPS(R.string.leaderboard_sort_peak_fps),
+    PLAYTIME(R.string.leaderboard_sort_playtime),
+    RECENT(R.string.leaderboard_sort_recent)
+}
 
 /**
  * Consolidated performance record for a single game/app across all its recorded sessions.
@@ -102,6 +112,7 @@ fun HistoryScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var searchQuery by remember { mutableStateOf("") }
+    var sortMode by rememberSaveable { mutableStateOf(HistorySortMode.AVG_FPS) }
     var confirmClearAll by remember { mutableStateOf(false) }
     var gameToDelete by remember { mutableStateOf<GroupedGameRecord?>(null) }
     var sessionToPreview by remember { mutableStateOf<FpsSessionRecord?>(null) }
@@ -135,11 +146,43 @@ fun HistoryScreen(
         }
     }
 
-    val filteredGames = remember(searchQuery, groupedGames) {
+    val rankedGames = remember(groupedGames, sortMode) {
+        when (sortMode) {
+            HistorySortMode.AVG_FPS -> groupedGames.sortedWith(
+                compareByDescending<GroupedGameRecord> { it.overallAvgFps }
+                    .thenByDescending { it.peakFps }
+                    .thenByDescending { it.lowestFps }
+            )
+            HistorySortMode.PEAK_FPS -> groupedGames.sortedWith(
+                compareByDescending<GroupedGameRecord> { it.peakFps }
+                    .thenByDescending { it.overallAvgFps }
+            )
+            HistorySortMode.PLAYTIME -> groupedGames.sortedWith(
+                compareByDescending<GroupedGameRecord> { it.totalDurationSeconds }
+                    .thenByDescending { it.overallAvgFps }
+            )
+            HistorySortMode.RECENT -> groupedGames.sortedByDescending { it.lastPlayedTime }
+        }
+    }
+
+    val rankByPackage = remember(rankedGames) {
+        rankedGames.mapIndexed { idx, g -> g.packageName to (idx + 1) }.toMap()
+    }
+
+    val maxMetricValue = remember(rankedGames, sortMode) {
+        when (sortMode) {
+            HistorySortMode.AVG_FPS -> rankedGames.maxOfOrNull { it.overallAvgFps }?.coerceAtLeast(1) ?: 1
+            HistorySortMode.PEAK_FPS -> rankedGames.maxOfOrNull { it.peakFps }?.coerceAtLeast(1) ?: 1
+            HistorySortMode.PLAYTIME -> rankedGames.maxOfOrNull { it.totalDurationSeconds.toInt() }?.coerceAtLeast(1) ?: 1
+            HistorySortMode.RECENT -> 1
+        }
+    }
+
+    val filteredGames = remember(searchQuery, rankedGames) {
         if (searchQuery.isBlank()) {
-            groupedGames
+            rankedGames
         } else {
-            groupedGames.filter {
+            rankedGames.filter {
                 it.appName.contains(searchQuery, ignoreCase = true) ||
                         it.packageName.contains(searchQuery, ignoreCase = true)
             }
@@ -413,6 +456,47 @@ fun HistoryScreen(
                     shape = RoundedCornerShape(14.dp)
                 )
             }
+
+            // Leaderboard Sort Bar
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.EmojiEvents,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    HistorySortMode.values().forEach { mode ->
+                        val selected = sortMode == mode
+                        FilterChip(
+                            selected = selected,
+                            onClick = { sortMode = mode },
+                            label = {
+                                Text(
+                                    text = stringResource(mode.labelRes),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                )
+                            },
+                            leadingIcon = if (selected) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            } else null
+                        )
+                    }
+                }
+            }
         }
 
         // List or Empty State
@@ -486,10 +570,20 @@ fun HistoryScreen(
                 }
             }
         } else {
-            items(filteredGames, key = { it.packageName }) { game ->
+            val showLeaderboardRank = sortMode != HistorySortMode.RECENT
+            itemsIndexed(filteredGames, key = { _, g -> g.packageName }) { _, game ->
+                val rank = rankByPackage[game.packageName]
+                val barFraction = when (sortMode) {
+                    HistorySortMode.AVG_FPS -> (game.overallAvgFps.toFloat() / maxMetricValue).coerceIn(0.05f, 1f)
+                    HistorySortMode.PEAK_FPS -> (game.peakFps.toFloat() / maxMetricValue).coerceIn(0.05f, 1f)
+                    HistorySortMode.PLAYTIME -> (game.totalDurationSeconds.toFloat() / maxMetricValue).coerceIn(0.05f, 1f)
+                    HistorySortMode.RECENT -> null
+                }
                 GroupedGameCard(
                     game = game,
                     formattedLastPlayed = dateFormat.format(Date(game.lastPlayedTime)),
+                    rank = if (showLeaderboardRank) rank else null,
+                    performanceFraction = barFraction,
                     onClick = {
                         updateSelectedGamePackage(game.packageName)
                     },
@@ -585,27 +679,64 @@ internal fun AppIconImage(
 private fun GroupedGameCard(
     game: GroupedGameRecord,
     formattedLastPlayed: String,
+    rank: Int? = null,
+    performanceFraction: Float? = null,
     onClick: () -> Unit,
     onShareLatest: () -> Unit,
     onDeleteAll: () -> Unit
 ) {
+    val rankAccentColor = when (rank) {
+        1 -> Color(0xFF4CAF50) // Top performer green
+        2 -> Color(0xFF94A3B8) // Silver
+        3 -> Color(0xFF64748B) // Slate
+        else -> null
+    }
+    val cardBorder = if (rank == 1) {
+        BorderStroke(1.dp, Color(0xFF4CAF50).copy(alpha = 0.45f))
+    } else {
+        glassCardBorder()
+    }
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
+            containerColor = glassCardContainerColor(),
+            contentColor = MaterialTheme.colorScheme.onSurface
         ),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-        )
+        border = cardBorder
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (rank != null) {
+                    val badgeBg = rankAccentColor?.copy(alpha = 0.18f)
+                        ?: MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                    val badgeTextColor = rankAccentColor ?: MaterialTheme.colorScheme.onSurfaceVariant
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = badgeBg,
+                        modifier = Modifier.defaultMinSize(minWidth = 32.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "#$rank",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = badgeTextColor
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                }
+
                 AppIconImage(
                     packageName = game.packageName,
                     appName = game.appName,
@@ -765,6 +896,25 @@ private fun GroupedGameCard(
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (performanceFraction != null) {
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(performanceFraction)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(if (rank == 1) Color(0xFF4CAF50) else avgColor)
                     )
                 }
             }

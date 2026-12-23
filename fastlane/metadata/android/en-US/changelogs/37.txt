@@ -1,0 +1,3 @@
+- Added a leaderboard view in the History tab with Avg FPS, Peak FPS, Playtime, and Recent sort chips, rank badges, and relative performance bars.
+- Made the Target Apps list in the Games tab collapsible and collapsed by default to avoid accidental taps near the bottom navigation bar.
+- Fixed an issue where auto-recording stayed active even after turning off Auto-Record All or a game's recording toggle because an ongoing session was not ended when disabled.

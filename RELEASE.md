@@ -1,9 +1,9 @@
-# FPS Meter Android v4.4
+# FPS Meter Android v4.5
 
 ### What's Changed
-- Added a Game Analytics screenshot export with a scrollable Report Preview dialog to save the summary card and charts (excluding Recorded Sessions and Chart Settings) as an Image (PNG) or PDF.
-- Fixed CPU, GPU, NPU, and SoC temperature readings dropping to `--°C` during heavy load (such as 90°C+ shader compilation) by keeping live critical and emergency Thermal HAL readings and adding a three-poll grace period for transient shell timeouts.
-- Fixed the floating assistive bubble menu showing a stale previously recorded game name when switching to another game without recording enabled ([#85](https://github.com/rdevz-ph/FPS-Meter-Android/issues/85)).
+- Added a leaderboard view in the History tab with Avg FPS, Peak FPS, Playtime, and Recent sort chips, rank badges, and relative performance bars to compare how recorded games perform.
+- Made the Target Apps list in the Games tab collapsible and collapsed by default (auto-expanding when searching or selecting a filter chip) to avoid accidental taps near the bottom navigation bar.
+- Fixed an issue where auto-recording stayed active even after turning off Auto-Record All or a game's individual recording toggle because an ongoing session was not ended when the toggle was disabled.
 
 For the complete release history, see [CHANGELOG.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/CHANGELOG.md). For known Android system behaviors and limitations, see [KNOWN_ISSUES_AND_LIMITATIONS.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/KNOWN_ISSUES_AND_LIMITATIONS.md).
 
