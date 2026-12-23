@@ -240,9 +240,14 @@ fun GameAnalyticsScreen(
         pendingReportBitmap = null
         if (uri != null && bmp != null) {
             coroutineScope.launch(Dispatchers.IO) {
+                val exportBmp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bmp.config == Bitmap.Config.HARDWARE) {
+                    bmp.copy(Bitmap.Config.ARGB_8888, false)
+                } else {
+                    bmp
+                }
                 try {
                     context.contentResolver.openOutputStream(uri)?.use { os ->
-                        bmp.compress(Bitmap.CompressFormat.PNG, 100, os)
+                        exportBmp.compress(Bitmap.CompressFormat.PNG, 100, os)
                     }
                     withContext(Dispatchers.Main) {
                         Toast.makeText(context, context.getString(R.string.image_saved_toast), Toast.LENGTH_SHORT).show()
@@ -250,6 +255,10 @@ fun GameAnalyticsScreen(
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
                         Toast.makeText(context, context.getString(R.string.export_report_failed_toast, e.message ?: ""), Toast.LENGTH_SHORT).show()
+                    }
+                } finally {
+                    if (exportBmp !== bmp) {
+                        exportBmp.recycle()
                     }
                 }
             }
@@ -264,25 +273,34 @@ fun GameAnalyticsScreen(
         pendingReportBitmap = null
         if (uri != null && bmp != null) {
             coroutineScope.launch(Dispatchers.IO) {
+                val softwareBmp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bmp.config == Bitmap.Config.HARDWARE) {
+                    bmp.copy(Bitmap.Config.ARGB_8888, false)
+                } else {
+                    bmp
+                }
+                val pdfDocument = PdfDocument()
                 try {
                     val pageWidth = 595
-                    val pageHeight = max(1, (pageWidth.toFloat() * bmp.height / max(1, bmp.width)).roundToInt())
-                    val pdfDocument = PdfDocument()
+                    val pageHeight = max(1, (pageWidth.toFloat() * softwareBmp.height / max(1, softwareBmp.width)).roundToInt())
                     val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create()
                     val page = pdfDocument.startPage(pageInfo)
                     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-                    page.canvas.drawBitmap(bmp, null, Rect(0, 0, pageWidth, pageHeight), paint)
+                    page.canvas.drawBitmap(softwareBmp, null, Rect(0, 0, pageWidth, pageHeight), paint)
                     pdfDocument.finishPage(page)
                     context.contentResolver.openOutputStream(uri)?.use { os ->
                         pdfDocument.writeTo(os)
                     }
-                    pdfDocument.close()
                     withContext(Dispatchers.Main) {
                         Toast.makeText(context, context.getString(R.string.pdf_saved_toast), Toast.LENGTH_SHORT).show()
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
                         Toast.makeText(context, context.getString(R.string.export_report_failed_toast, e.message ?: ""), Toast.LENGTH_SHORT).show()
+                    }
+                } finally {
+                    pdfDocument.close()
+                    if (softwareBmp !== bmp) {
+                        softwareBmp.recycle()
                     }
                 }
             }
