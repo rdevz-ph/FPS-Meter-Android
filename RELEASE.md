@@ -4,17 +4,17 @@
 - Added Qualcomm KGSL `gpubusy` fallback support for live GPU load monitoring and Device Diagnostics on Snapdragon devices where `gpu_busy_percentage` and `devfreq/gpu_load` are restricted.
 - Fixed saving a Game Analytics screenshot as a PDF failing with a "Software rendering doesn't support hardware bitmaps" error by converting hardware bitmaps to software format before export.
 
-For the complete release history, see [CHANGELOG.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/CHANGELOG.md). For known Android system behaviors and limitations, see [KNOWN_ISSUES_AND_LIMITATIONS.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/KNOWN_ISSUES_AND_LIMITATIONS.md).
-
 ### Known Issues
- - None. You tell me :)
+- None. You tell me :)
+
+For the complete release history, see [CHANGELOG.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/CHANGELOG.md). For known Android system behaviors and limitations, see [KNOWN_ISSUES_AND_LIMITATIONS.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/KNOWN_ISSUES_AND_LIMITATIONS.md).
 
 ### Features
 - Choice between Choreographer and SurfaceFlinger FPS measurement providers
 - Automatic Graphics API detection (Vulkan and OpenGL ES)
 - Two overlay styles: default compact pill and multi-row MSI Afterburner Style (RTSS) telemetry layout
 - Samsung-style pill-shaped overlay with cyan labels and white values
-- Real-time FPS, frame time (MS), RAM usage, battery power (watts and current), and multi-metric temperature monitoring (CPU, GPU, SoC, and Battery)
+- Real-time FPS, frame time (MS), RAM usage, battery power (watts and current), and multi-metric temperature monitoring (CPU, GPU, optional NPU, SoC, and Battery)
 - Live CPU and GPU load percentage monitoring
 - Adaptive layout dynamically scaling across lines, with a single-line mode option for tablets and landscape gaming
 - Dynamic FPS color coding (green, yellow, orange, red) based on performance thresholds
