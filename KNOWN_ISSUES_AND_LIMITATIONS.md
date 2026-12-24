@@ -81,7 +81,7 @@ While CPU frequency is readable without root, GPU and RAM frequencies are locked
 
 ### Root is required for full support
 
-Full and reliable access to GPU and RAM clock speeds generally requires root access. However, this app is designed strictly for non-root users (using standard Android APIs and Shizuku). I also do not have a rooted device to develop or test root-specific features.
+Full and reliable access to GPU and RAM clock speeds generally requires root access. While optional Root Mode is available for privileged shell commands (as an alternative to Shizuku), I do not have a rooted device on hand to develop or test root-only kernel frequency paths.
 
 ### Inconsistent hardware support across devices
 

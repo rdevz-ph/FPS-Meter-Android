@@ -484,6 +484,7 @@ Requested in [#47](https://github.com/rdevz-ph/FPS-Meter-Android/issues/47).
 
 ---
 
+[v4.6]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.6
 [v4.5]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.5
 [v4.4]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.4
 [v4.3]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.3
