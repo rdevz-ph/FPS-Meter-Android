@@ -142,6 +142,27 @@ class CpuGpuLoadMonitorTest {
     }
 
     @Test
+    fun parseSysfsGpuLoading_qualcommKgslGpuBusyPair_returnsPercentage() {
+        // Real ASUS_AI2201_D (SM8475 / Adreno 730) gpubusy output: "112148 1011571" -> 11.1%
+        val load = CpuGpuLoadMonitor.parseSysfsGpuLoading("112148 1011571\n")
+        assertNotNull(load)
+        assertEquals(11.1f, load!!, 0.01f)
+
+        // Idle gpubusy output: "0 0" -> 0.0%
+        val idle = CpuGpuLoadMonitor.parseSysfsGpuLoading("0 0\n")
+        assertNotNull(idle)
+        assertEquals(0.0f, idle!!, 0.01f)
+
+        // Full load clamped to 100%
+        val clamped = CpuGpuLoadMonitor.parseSysfsGpuLoading("1200000 1000000\n")
+        assertNotNull(clamped)
+        assertEquals(100.0f, clamped!!, 0.01f)
+
+        // Negative values should be rejected
+        assertNull(CpuGpuLoadMonitor.parseSysfsGpuLoading("-10 1000\n"))
+    }
+
+    @Test
     fun parseGedGpuLoading_emptyOrInvalid_returnsNull() {
         assertNull(CpuGpuLoadMonitor.parseGedGpuLoading(""))
         assertNull(CpuGpuLoadMonitor.parseGedGpuLoading("   "))

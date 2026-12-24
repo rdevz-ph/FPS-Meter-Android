@@ -919,7 +919,7 @@ private suspend fun fetchDiagnostics(context: Context): DeviceDiagnosticData = w
 
         // CPU / GPU raw load readings: Check sysfs (MediaTek GED or Qualcomm KGSL) first, fallback to dumpsys gpu
         rawCpuStat = runPrivilegedShell("grep -E '^cpu ' /proc/stat")
-        val sysfsOutput = runPrivilegedShell("cat /sys/module/ged/parameters/gpu_loading /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage /sys/class/kgsl/kgsl-3d0/devfreq/gpu_load 2>/dev/null")
+        val sysfsOutput = runPrivilegedShell("cat /sys/module/ged/parameters/gpu_loading /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage /sys/class/kgsl/kgsl-3d0/devfreq/gpu_load /sys/class/kgsl/kgsl-3d0/gpubusy 2>/dev/null")
         val parsedSysfs = CpuGpuLoadMonitor.parseSysfsGpuLoading(sysfsOutput)
         if (parsedSysfs != null) {
             rawGedGpuLoad = if (parsedSysfs % 1.0f == 0.0f) "${parsedSysfs.toInt()}" else "$parsedSysfs"

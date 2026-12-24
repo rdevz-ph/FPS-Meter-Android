@@ -1,0 +1,2 @@
+- Added Qualcomm KGSL gpubusy fallback support for live GPU load monitoring and Device Diagnostics on Snapdragon devices where gpu_busy_percentage and devfreq/gpu_load are restricted.
+- Fixed saving a Game Analytics screenshot as a PDF failing with a "Software rendering doesn't support hardware bitmaps" error by converting hardware bitmaps to software format before export.

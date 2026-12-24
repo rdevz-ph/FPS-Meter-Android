@@ -4,6 +4,16 @@ All notable changes to the FPS Meter project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v4.6] - 2026-12-24
+
+### Added
+- Added Qualcomm KGSL `gpubusy` fallback support for live GPU load monitoring and Device Diagnostics on Snapdragon devices where `gpu_busy_percentage` and `devfreq/gpu_load` are restricted.
+
+### Fixed
+- Fixed saving a Game Analytics screenshot as a PDF failing with a "Software rendering doesn't support hardware bitmaps" error by converting hardware bitmaps to software format before export.
+
+---
+
 ## [v4.5] - 2026-12-23
 
 ### Added

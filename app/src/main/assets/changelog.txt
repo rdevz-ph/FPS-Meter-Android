@@ -1,3 +1,7 @@
+## Version 4.6
+- Added Qualcomm KGSL gpubusy fallback support for live GPU load monitoring and Device Diagnostics on Snapdragon devices where gpu_busy_percentage and devfreq/gpu_load are restricted.
+- Fixed saving a Game Analytics screenshot as a PDF failing with a "Software rendering doesn't support hardware bitmaps" error by converting hardware bitmaps to software format before export.
+
 ## Version 4.5
 - Added a leaderboard view in the History tab with Avg FPS, Peak FPS, Playtime, and Recent sort chips, rank badges, and relative performance bars.
 - Made the Target Apps list in the Games tab collapsible and collapsed by default to avoid accidental taps near the bottom navigation bar.

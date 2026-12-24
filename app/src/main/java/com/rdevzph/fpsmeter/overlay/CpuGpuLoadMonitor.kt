@@ -41,7 +41,7 @@ class CpuGpuLoadMonitor(
     companion object {
         private const val TAG = "CpuGpuLoadMonitor"
         private const val POLL_INTERVAL_MS = 1500L
-        private const val SYSFS_GPU_CMD = "cat /sys/module/ged/parameters/gpu_loading /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage /sys/class/kgsl/kgsl-3d0/devfreq/gpu_load 2>/dev/null"
+        private const val SYSFS_GPU_CMD = "cat /sys/module/ged/parameters/gpu_loading /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage /sys/class/kgsl/kgsl-3d0/devfreq/gpu_load /sys/class/kgsl/kgsl-3d0/gpubusy 2>/dev/null"
 
         internal fun parseCpuStat(output: String): CpuStatSample? {
             val line = output.lineSequence().firstOrNull { it.startsWith("cpu ") || it.startsWith("cpu\t") } ?: return null
@@ -125,15 +125,15 @@ class CpuGpuLoadMonitor(
             val paths = listOf(
                 "/sys/module/ged/parameters/gpu_loading",
                 "/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage",
-                "/sys/class/kgsl/kgsl-3d0/devfreq/gpu_load"
+                "/sys/class/kgsl/kgsl-3d0/devfreq/gpu_load",
+                "/sys/class/kgsl/kgsl-3d0/gpubusy"
             )
             for (path in paths) {
                 try {
                     val file = File(path)
                     if (file.exists() && file.canRead()) {
-                        val text = file.readText().trim()
-                        val value = text.replace("%", "").trim().toFloatOrNull()
-                        if (value != null && value in 0f..100f) return value
+                        val value = parseSysfsGpuLoading(file.readText())
+                        if (value != null) return value
                     }
                 } catch (_: Exception) {
                     // Ignore permission or read errors
@@ -145,9 +145,29 @@ class CpuGpuLoadMonitor(
         internal fun parseSysfsGpuLoading(output: String): Float? {
             val text = output.trim()
             if (text.isEmpty()) return null
-            val line = text.lines().firstOrNull { it.isNotBlank() }?.trim() ?: return null
-            val value = line.replace("%", "").trim().toFloatOrNull() ?: return null
-            return if (value in 0f..100f) value else null
+            for (rawLine in text.lines()) {
+                val line = rawLine.trim()
+                if (line.isEmpty()) continue
+
+                // Format 1: Single percentage value (e.g. "42", "25 %", "68%")
+                val single = line.replace("%", "").trim().toFloatOrNull()
+                if (single != null) {
+                    return if (single in 0f..100f) single else null
+                }
+
+                // Format 2: Qualcomm KGSL gpubusy "<busy_time> <total_time>" (e.g. "112148 1011571" or "0 0")
+                val parts = line.split(Regex("\\s+"))
+                if (parts.size == 2) {
+                    val busy = parts[0].toLongOrNull()
+                    val total = parts[1].toLongOrNull()
+                    if (busy != null && total != null && busy >= 0L && total >= 0L) {
+                        if (total == 0L) return 0.0f
+                        val load = ((busy.toDouble() / total.toDouble()) * 100.0).toFloat().coerceIn(0f, 100f)
+                        return ((load * 10f).roundToInt() / 10f)
+                    }
+                }
+            }
+            return null
         }
 
         internal fun parseGedGpuLoading(output: String): Float? = parseSysfsGpuLoading(output)

@@ -1,11 +1,13 @@
-# FPS Meter Android v4.5
+# FPS Meter Android v4.6
 
 ### What's Changed
-- Added a leaderboard view in the History tab with Avg FPS, Peak FPS, Playtime, and Recent sort chips, rank badges, and relative performance bars to compare how recorded games perform.
-- Made the Target Apps list in the Games tab collapsible and collapsed by default (auto-expanding when searching or selecting a filter chip) to avoid accidental taps near the bottom navigation bar.
-- Fixed an issue where auto-recording stayed active even after turning off Auto-Record All or a game's individual recording toggle because an ongoing session was not ended when the toggle was disabled.
+- Added Qualcomm KGSL `gpubusy` fallback support for live GPU load monitoring and Device Diagnostics on Snapdragon devices where `gpu_busy_percentage` and `devfreq/gpu_load` are restricted.
+- Fixed saving a Game Analytics screenshot as a PDF failing with a "Software rendering doesn't support hardware bitmaps" error by converting hardware bitmaps to software format before export.
 
 For the complete release history, see [CHANGELOG.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/CHANGELOG.md). For known Android system behaviors and limitations, see [KNOWN_ISSUES_AND_LIMITATIONS.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/KNOWN_ISSUES_AND_LIMITATIONS.md).
+
+### Known Issues
+ - None. You tell me :)
 
 ### Features
 - Choice between Choreographer and SurfaceFlinger FPS measurement providers
