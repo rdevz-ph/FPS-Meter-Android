@@ -506,6 +506,8 @@
     <string name="updater_up_to_date">You are up to date (%1$s)</string>
     <string name="updater_available">Update available: %1$s</string>
     <string name="updater_prerelease_badge">Pre-release</string>
+    <string name="updater_release_type">Type: %1$s</string>
+    <string name="updater_release_date">Released: %1$s</string>
     <string name="updater_download_release">Download %1$s</string>
     <string name="updater_auto_check">Auto-check on launch</string>
     <string name="updater_check_now">Check Now</string>

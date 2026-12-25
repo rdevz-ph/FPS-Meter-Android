@@ -506,6 +506,8 @@
     <string name="updater_up_to_date">已是最新版本 (%1$s)</string>
     <string name="updater_available">发现新版本: %1$s</string>
     <string name="updater_prerelease_badge">预发布</string>
+    <string name="updater_release_type">类型: %1$s</string>
+    <string name="updater_release_date">发布日期: %1$s</string>
     <string name="updater_download_release">下载 %1$s</string>
     <string name="updater_auto_check">启动时自动检查更新</string>
     <string name="updater_check_now">立即检查</string>

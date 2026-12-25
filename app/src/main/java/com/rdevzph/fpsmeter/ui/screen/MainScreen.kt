@@ -3599,18 +3599,27 @@ private fun CheckForUpdatesDialog(
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
-                                            if (release.isPrerelease) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(6.dp),
-                                                    color = MaterialTheme.colorScheme.tertiaryContainer
-                                                ) {
-                                                    Text(
-                                                        text = stringResource(R.string.updater_prerelease_badge),
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                    )
-                                                }
+                                        }
+                                        Column(
+                                            modifier = Modifier.padding(start = 24.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            val typeLabel = if (release.isPrerelease) {
+                                                stringResource(R.string.updater_prerelease_badge)
+                                            } else {
+                                                stringResource(R.string.updater_channel_stable)
+                                            }
+                                            Text(
+                                                text = stringResource(R.string.updater_release_type, typeLabel),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            if (!release.publishedAt.isNullOrBlank()) {
+                                                Text(
+                                                    text = stringResource(R.string.updater_release_date, release.publishedAt),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
                                             }
                                         }
                                         FilledTonalButton(

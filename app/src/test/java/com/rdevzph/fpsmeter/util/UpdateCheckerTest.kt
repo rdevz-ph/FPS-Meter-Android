@@ -118,12 +118,14 @@ class UpdateCheckerTest {
                 <id>tag:github.com,2008:Repository/123/v4.6-dev</id>
                 <link rel="alternate" type="text/html" href="https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.6-dev"/>
                 <title>FPS Meter v4.6-dev</title>
+                <updated>2026-12-25T20:00:00Z</updated>
                 <content type="html">&lt;a href="https://github.com/rdevz-ph/FPS-Meter-Android/commit/2ad7f451234567890abcdef1234567890abcdef1"&gt;commit&lt;/a&gt;</content>
               </entry>
               <entry>
                 <id>tag:github.com,2008:Repository/123/v4.6</id>
                 <link rel="alternate" type="text/html" href="https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.6"/>
                 <title>FPS Meter v4.6</title>
+                <updated>2026-12-24T08:26:32Z</updated>
               </entry>
             </feed>
         """.trimIndent()
@@ -134,6 +136,8 @@ class UpdateCheckerTest {
         assertEquals("FPS Meter v4.6-dev", info.name)
         assertTrue(info.isPrerelease)
         assertEquals("2ad7f451234567890abcdef1234567890abcdef1", info.commitSha)
+        assertNotNull(info.publishedAt)
+        assertNotNull(UpdateChecker.findEntryDateInAtom(atom, "v4.6"))
     }
 
     @Test

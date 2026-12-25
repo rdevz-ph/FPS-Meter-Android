@@ -17,6 +17,9 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLDecoder
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
 enum class UpdateChannel(val prefValue: String) {
     STABLE("stable"),
@@ -33,7 +36,8 @@ data class GitHubReleaseInfo(
     val name: String,
     val htmlUrl: String,
     val isPrerelease: Boolean,
-    val commitSha: String? = null
+    val commitSha: String? = null,
+    val publishedAt: String? = null
 )
 
 sealed class UpdateCheckState {
@@ -203,7 +207,10 @@ object UpdateChecker {
                 else -> null
             } ?: return null
 
-            return parseReleaseFromTagUrl(resolvedUrl, isPrereleaseOverride = false)
+            val release = parseReleaseFromTagUrl(resolvedUrl, isPrereleaseOverride = false) ?: return null
+            val atomXml = runCatching { fetchAtomFeedXml(currentVersion) }.getOrNull()
+            val releaseDate = atomXml?.let { findEntryDateInAtom(it, release.tagName) }
+            return release.copy(publishedAt = releaseDate)
         } finally {
             connection?.disconnect()
         }
@@ -214,6 +221,11 @@ object UpdateChecker {
      * public Atom feed (/releases.atom), which is not subject to api.github.com rate limits.
      */
     private fun fetchLatestDevRelease(currentVersion: String): GitHubReleaseInfo? {
+        val xml = fetchAtomFeedXml(currentVersion) ?: return null
+        return parseLatestEntryFromAtom(xml)
+    }
+
+    private fun fetchAtomFeedXml(currentVersion: String): String? {
         var connection: HttpURLConnection? = null
         try {
             connection = (URL(RELEASES_ATOM_URL).openConnection() as HttpURLConnection).apply {
@@ -225,8 +237,7 @@ object UpdateChecker {
             }
 
             if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
-            val xml = connection.inputStream.bufferedReader().use { it.readText() }
-            return parseLatestEntryFromAtom(xml)
+            return connection.inputStream.bufferedReader().use { it.readText() }
         } finally {
             connection?.disconnect()
         }
@@ -236,7 +247,8 @@ object UpdateChecker {
         url: String,
         title: String? = null,
         isPrereleaseOverride: Boolean? = null,
-        commitSha: String? = null
+        commitSha: String? = null,
+        publishedAt: String? = null
     ): GitHubReleaseInfo? {
         val marker = "/releases/tag/"
         val idx = url.indexOf(marker)
@@ -251,7 +263,8 @@ object UpdateChecker {
             name = title?.trim()?.ifEmpty { tagName } ?: tagName,
             htmlUrl = fullUrl,
             isPrerelease = isPrerelease,
-            commitSha = commitSha
+            commitSha = commitSha,
+            publishedAt = publishedAt
         )
     }
 
@@ -270,7 +283,53 @@ object UpdateChecker {
         val commitMatch = Regex("/commit/([0-9a-fA-F]{7,40})").find(entryBody)
         val commitSha = commitMatch?.groupValues?.getOrNull(1)?.lowercase()
 
-        return parseReleaseFromTagUrl(href, title = title, commitSha = commitSha)
+        val updatedMatch = Regex("<updated[^>]*>([^<]+)</updated>").find(entryBody)
+        val publishedAt = updatedMatch?.groupValues?.getOrNull(1)?.trim()?.let(::formatReleaseDate)
+
+        return parseReleaseFromTagUrl(
+            href,
+            title = title,
+            commitSha = commitSha,
+            publishedAt = publishedAt
+        )
+    }
+
+    internal fun findEntryDateInAtom(xml: String, tagName: String): String? {
+        val normalizedTarget = normalizeTag(tagName)
+        val entryRegex = Regex("<entry\\b[^>]*>([\\s\\S]*?)</entry>")
+        val linkRegex = Regex("<link\\b[^>]*href=[\"']([^\"']+/releases/tag/[^\"']+)[\"'][^>]*/?>")
+        val updatedRegex = Regex("<updated[^>]*>([^<]+)</updated>")
+        for (match in entryRegex.findAll(xml)) {
+            val body = match.groupValues[1]
+            val href = linkRegex.find(body)?.groupValues?.getOrNull(1) ?: continue
+            val parsed = parseReleaseFromTagUrl(href) ?: continue
+            if (normalizeTag(parsed.tagName) == normalizedTarget) {
+                val rawDate = updatedRegex.find(body)?.groupValues?.getOrNull(1)?.trim() ?: return null
+                return formatReleaseDate(rawDate)
+            }
+        }
+        return null
+    }
+
+    internal fun formatReleaseDate(isoDate: String): String? {
+        val patterns = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss'Z'",
+            "yyyy-MM-dd'T'HH:mm:ssXXX",
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
+        )
+        for (pattern in patterns) {
+            try {
+                val parser = SimpleDateFormat(pattern, Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }
+                val date = parser.parse(isoDate) ?: continue
+                val formatter = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
+                return formatter.format(date)
+            } catch (_: Exception) {
+                // Try next pattern
+            }
+        }
+        return isoDate.take(10).takeIf { it.length == 10 }
     }
 
     internal fun isPrereleaseTag(tagName: String): Boolean {
