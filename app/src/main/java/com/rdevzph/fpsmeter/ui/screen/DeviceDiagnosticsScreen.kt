@@ -137,6 +137,12 @@ fun DeviceDiagnosticsScreen(
     val coroutineScope = rememberCoroutineScope()
     var diagnosticData by remember { mutableStateOf(DeviceDiagnosticData()) }
     var isLoading by remember { mutableStateOf(true) }
+    var showLogsScreen by remember { mutableStateOf(false) }
+
+    if (showLogsScreen) {
+        SystemLogsScreen(onBack = { showLogsScreen = false })
+        return
+    }
 
     fun loadDiagnostics() {
         coroutineScope.launch {
@@ -324,6 +330,26 @@ fun DeviceDiagnosticsScreen(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            OutlinedButton(
+                onClick = { showLogsScreen = true },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Description,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    stringResource(R.string.diag_check_logs),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
 
             Spacer(Modifier.height(16.dp))

@@ -36,6 +36,19 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Determine Tag
+        id: determine_tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ github.event.inputs.tag_name }}" ]; then
+            TAG="${{ github.event.inputs.tag_name }}"
+          elif [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+          else
+            VERSION=$(grep 'versionName\s*=' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/' | tr -d ' ')
+            TAG="v${VERSION}"
+          fi
+          echo "TAG=$TAG" >> $GITHUB_ENV
+
       - name: Decode Keystore
         if: env.KEYSTORE_BASE64 != ''
         env:
@@ -50,20 +63,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: bash ./gradlew assembleRelease
-
-      - name: Determine Tag
-        id: determine_tag
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ github.event.inputs.tag_name }}" ]; then
-            TAG="${{ github.event.inputs.tag_name }}"
-          elif [ "${{ github.ref_type }}" = "tag" ]; then
-            TAG="${{ github.ref_name }}"
-          else
-            VERSION=$(grep 'versionName\s*=' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/' | tr -d ' ')
-            TAG="v${VERSION}"
-          fi
-          echo "TAG=$TAG" >> $GITHUB_ENV
+        run: bash ./gradlew assembleRelease -PenableUpdater=true -PbuildTag="${{ env.TAG }}" -PbuildCommit="${{ github.sha }}"
 
       - name: Rename Release APK
         run: |

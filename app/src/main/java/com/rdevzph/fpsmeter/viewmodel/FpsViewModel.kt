@@ -34,6 +34,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import com.rdevzph.fpsmeter.util.ShellHelper
+import com.rdevzph.fpsmeter.util.UpdateChannel
+import com.rdevzph.fpsmeter.util.UpdateCheckState
+import com.rdevzph.fpsmeter.util.UpdateChecker
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 data class OverlaySettings(
     val color: Int = AUTO_COLOR,
@@ -97,7 +102,9 @@ data class OverlaySettings(
     val chartShowGpuLoad: Boolean = true,
     val chartShowFrameTime: Boolean = true,
     val startOnBoot: Boolean = false,
-    val useRoot: Boolean = false
+    val useRoot: Boolean = false,
+    val updateChannel: UpdateChannel = UpdateChannel.STABLE,
+    val autoCheckUpdates: Boolean = true
 ) {
     companion object {
         const val AUTO_COLOR = 0 // Sentinel value for automatic coloring
@@ -165,6 +172,8 @@ data class OverlaySettings(
         private const val KEY_SHOW_SOC_NAME = "show_soc_name"
         private const val KEY_START_ON_BOOT = "start_on_boot"
         private const val KEY_USE_ROOT = "use_root"
+        private const val KEY_UPDATE_CHANNEL = "update_channel"
+        private const val KEY_AUTO_CHECK_UPDATES = "auto_check_updates"
 
         fun load(context: Context): OverlaySettings {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -231,7 +240,9 @@ data class OverlaySettings(
                 chartShowGpuLoad = prefs.getBoolean(KEY_CHART_SHOW_GPU_LOAD, defaultSettings.chartShowGpuLoad),
                 chartShowFrameTime = prefs.getBoolean(KEY_CHART_SHOW_FRAME_TIME, defaultSettings.chartShowFrameTime),
                 startOnBoot = prefs.getBoolean(KEY_START_ON_BOOT, defaultSettings.startOnBoot),
-                useRoot = prefs.getBoolean(KEY_USE_ROOT, defaultSettings.useRoot)
+                useRoot = prefs.getBoolean(KEY_USE_ROOT, defaultSettings.useRoot),
+                updateChannel = UpdateChannel.fromPrefValue(prefs.getString(KEY_UPDATE_CHANNEL, defaultSettings.updateChannel.prefValue)),
+                autoCheckUpdates = prefs.getBoolean(KEY_AUTO_CHECK_UPDATES, defaultSettings.autoCheckUpdates)
             )
         }
 
@@ -299,6 +310,8 @@ data class OverlaySettings(
                 putBoolean(KEY_CHART_SHOW_FRAME_TIME, settings.chartShowFrameTime)
                 putBoolean(KEY_START_ON_BOOT, settings.startOnBoot)
                 putBoolean(KEY_USE_ROOT, settings.useRoot)
+                putString(KEY_UPDATE_CHANNEL, settings.updateChannel.prefValue)
+                putBoolean(KEY_AUTO_CHECK_UPDATES, settings.autoCheckUpdates)
                 apply()
             }
         }
@@ -341,6 +354,39 @@ class FpsViewModel(
 
     private val _sessions = MutableStateFlow<List<FpsSessionRecord>>(emptyList())
     val sessions: StateFlow<List<FpsSessionRecord>> = _sessions.asStateFlow()
+
+    private val _updateCheckState = MutableStateFlow<UpdateCheckState>(UpdateCheckState.Idle)
+    val updateCheckState: StateFlow<UpdateCheckState> = _updateCheckState.asStateFlow()
+
+    fun checkForUpdates(
+        currentVersion: String,
+        channel: UpdateChannel = _settings.value.updateChannel
+    ) {
+        if (!UpdateChecker.isUpdaterAvailable(context)) return
+        if (_updateCheckState.value is UpdateCheckState.Checking) return
+        _updateCheckState.value = UpdateCheckState.Checking
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                UpdateChecker.checkForUpdate(context, currentVersion, channel)
+            }
+            _updateCheckState.value = result
+            if (result is UpdateCheckState.UpdateAvailable) {
+                UpdateChecker.notifyUpdateAvailable(context, result.release)
+            }
+        }
+    }
+
+    fun setUpdateChannel(channel: UpdateChannel, currentVersion: String) {
+        updateSettings(_settings.value.copy(updateChannel = channel))
+        if (UpdateChecker.isUpdaterAvailable(context)) {
+            _updateCheckState.value = UpdateCheckState.Idle
+            checkForUpdates(currentVersion, channel)
+        }
+    }
+
+    fun setAutoCheckUpdates(enabled: Boolean) {
+        updateSettings(_settings.value.copy(autoCheckUpdates = enabled))
+    }
 
     init {
         FpsAccessibilityService.onServiceStateChanged = { running ->

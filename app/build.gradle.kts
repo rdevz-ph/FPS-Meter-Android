@@ -6,6 +6,18 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val enableUpdater = (project.findProperty("enableUpdater")?.toString()?.toBoolean()) ?: false
+val buildTagProp = if (enableUpdater) {
+    (project.findProperty("buildTag")?.toString()?.trim() ?: "").replace("\"", "")
+} else {
+    ""
+}
+val buildCommitProp = if (enableUpdater) {
+    (project.findProperty("buildCommit")?.toString()?.trim()?.take(12) ?: "").replace("\"", "")
+} else {
+    ""
+}
+
 android {
     namespace = "com.rdevzph.fpsmeter"
     compileSdk = 36
@@ -16,6 +28,10 @@ android {
         targetSdk = 36
         versionCode = 38
         versionName = "4.6"
+
+        buildConfigField("boolean", "ENABLE_UPDATER", enableUpdater.toString())
+        buildConfigField("String", "BUILD_TAG", "\"$buildTagProp\"")
+        buildConfigField("String", "BUILD_COMMIT", "\"$buildCommitProp\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -67,6 +83,17 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
+    }
+    if (enableUpdater) {
+        sourceSets {
+            getByName("release") {
+                manifest.srcFile("src/updater/AndroidManifest.xml")
+            }
+            getByName("debug") {
+                manifest.srcFile("src/updater/AndroidManifest.xml")
+            }
+        }
     }
     dependenciesInfo {
         includeInApk = false

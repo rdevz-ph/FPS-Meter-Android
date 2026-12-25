@@ -57,6 +57,9 @@ import com.rdevzph.fpsmeter.model.OverlayStyle
 import com.rdevzph.fpsmeter.model.RamUnit
 import com.rdevzph.fpsmeter.model.SurfaceFlingerMethod
 import com.rdevzph.fpsmeter.overlay.FpsOverlayService
+import com.rdevzph.fpsmeter.util.UpdateChannel
+import com.rdevzph.fpsmeter.util.UpdateCheckState
+import com.rdevzph.fpsmeter.util.UpdateChecker
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
@@ -256,6 +259,16 @@ fun MainScreen(
     }
     var showDebugWarningDialog by rememberSaveable { mutableStateOf(isDebugBuild) }
 
+    val isUpdaterAvailable = remember(context) { UpdateChecker.isUpdaterAvailable(context) }
+    val updateCheckState by viewModel.updateCheckState.collectAsState()
+    val hasUpdateAvailable = isUpdaterAvailable && updateCheckState is UpdateCheckState.UpdateAvailable
+
+    LaunchedEffect(isUpdaterAvailable) {
+        if (isUpdaterAvailable && settings.autoCheckUpdates && updateCheckState is UpdateCheckState.Idle) {
+            viewModel.checkForUpdates(versionName, settings.updateChannel)
+        }
+    }
+
     val toggleOverlay: () -> Unit = {
         if (overlayRunning) {
             onStopOverlay()
@@ -446,10 +459,21 @@ fun MainScreen(
                             actions = {
                                 Box {
                                     IconButton(onClick = { showOverflowMenu = true }) {
-                                        Icon(
-                                            imageVector = Icons.Default.MoreVert,
-                                            contentDescription = stringResource(R.string.common_more_options)
-                                        )
+                                        Box {
+                                            Icon(
+                                                imageVector = Icons.Default.MoreVert,
+                                                contentDescription = stringResource(R.string.common_more_options)
+                                            )
+                                            if (hasUpdateAvailable) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(8.dp)
+                                                        .align(Alignment.TopEnd)
+                                                        .clip(CircleShape)
+                                                        .background(MaterialTheme.colorScheme.primary)
+                                                )
+                                            }
+                                        }
                                     }
                                     DropdownMenu(
                                         expanded = showOverflowMenu,
@@ -480,7 +504,20 @@ fun MainScreen(
                                             }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.check_for_updates)) },
+                                            text = {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(stringResource(R.string.check_for_updates))
+                                                    if (hasUpdateAvailable) {
+                                                        Spacer(Modifier.width(8.dp))
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(8.dp)
+                                                                .clip(CircleShape)
+                                                                .background(MaterialTheme.colorScheme.primary)
+                                                        )
+                                                    }
+                                                }
+                                            },
                                             leadingIcon = {
                                                 Icon(Icons.Default.SystemUpdate, contentDescription = null)
                                             },
@@ -1076,6 +1113,13 @@ fun MainScreen(
         if (showCheckUpdatesDialog) {
             CheckForUpdatesDialog(
                 versionName = versionName,
+                isUpdaterAvailable = isUpdaterAvailable,
+                updateChannel = settings.updateChannel,
+                autoCheckUpdates = settings.autoCheckUpdates,
+                updateCheckState = updateCheckState,
+                onSelectChannel = { channel -> viewModel.setUpdateChannel(channel, versionName) },
+                onToggleAutoCheck = { enabled -> viewModel.setAutoCheckUpdates(enabled) },
+                onCheckNow = { viewModel.checkForUpdates(versionName, settings.updateChannel) },
                 onDismiss = { showCheckUpdatesDialog = false }
             )
         }
@@ -3177,130 +3221,58 @@ fun DeveloperCard() {
     val context = LocalContext.current
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(2.dp)
+            containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+        )
     ) {
-        Column(
+        Row(
             modifier = Modifier
-                .padding(horizontal = 20.dp, vertical = 14.dp)
-                .fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .fillMaxWidth()
+                .clickable {
+                    openExternalUrl(context, "https://romel-portfolio.vercel.app/")
+                }
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
-                    .clickable {
-                        openExternalUrl(context, "https://romel-portfolio.vercel.app/")
-                    },
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Person,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(26.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
-            
-            Spacer(Modifier.height(10.dp))
-            
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable {
-                        openExternalUrl(context, "https://romel-portfolio.vercel.app/")
-                    }
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
-            ) {
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Romel",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
+                    text = stringResource(R.string.about_dev),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(Modifier.width(6.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                    contentDescription = stringResource(R.string.content_desc_portfolio),
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.developer_role),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            
-            Text(
-                text = stringResource(R.string.developer_role),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            
-            Spacer(Modifier.height(12.dp))
-            
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        openExternalUrl(context, "https://rdevz-ph.github.io/FPS-Meter-Android/")
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Language,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        stringResource(R.string.button_website),
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Spacer(Modifier.width(12.dp))
-
-                Button(
-                    onClick = {
-                        openExternalUrl(context, "https://github.com/rdevz-ph")
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.Black,
-                        contentColor = Color.White
-                    ),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_github),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        stringResource(R.string.button_github_profile),
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-            
-            Spacer(Modifier.height(8.dp))
-            
-            Text(
-                text = stringResource(R.string.built_with_passion),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = stringResource(R.string.content_desc_portfolio),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -3459,6 +3431,13 @@ fun QuickAccessCard(
 @Composable
 private fun CheckForUpdatesDialog(
     versionName: String,
+    isUpdaterAvailable: Boolean,
+    updateChannel: UpdateChannel,
+    autoCheckUpdates: Boolean,
+    updateCheckState: UpdateCheckState,
+    onSelectChannel: (UpdateChannel) -> Unit,
+    onToggleAutoCheck: (Boolean) -> Unit,
+    onCheckNow: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -3493,7 +3472,218 @@ private fun CheckForUpdatesDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // 1. Check for Updates Card (on top)
+                // Live Update Checker Card (hidden on offline/F-Droid builds without INTERNET permission)
+                if (isUpdaterAvailable) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
+                        ),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.updater_channel_title),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = UpdateChecker.installedVersionLabel(versionName),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilterChip(
+                                    selected = updateChannel == UpdateChannel.STABLE,
+                                    onClick = { onSelectChannel(UpdateChannel.STABLE) },
+                                    label = {
+                                        Text(
+                                            text = stringResource(R.string.updater_channel_stable),
+                                            modifier = Modifier.fillMaxWidth(),
+                                            textAlign = TextAlign.Center
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                FilterChip(
+                                    selected = updateChannel == UpdateChannel.DEV,
+                                    onClick = { onSelectChannel(UpdateChannel.DEV) },
+                                    label = {
+                                        Text(
+                                            text = stringResource(R.string.updater_channel_dev),
+                                            modifier = Modifier.fillMaxWidth(),
+                                            textAlign = TextAlign.Center
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+
+                            when (updateCheckState) {
+                                is UpdateCheckState.Idle -> {
+                                    Text(
+                                        text = stringResource(R.string.updater_idle_hint),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                is UpdateCheckState.Checking -> {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.updater_checking),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                is UpdateCheckState.UpToDate -> {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.CheckCircle,
+                                            contentDescription = null,
+                                            tint = Color(0xFF4CAF50),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.updater_up_to_date, updateCheckState.latestTag),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                                is UpdateCheckState.UpdateAvailable -> {
+                                    val release = updateCheckState.release
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.NewReleases,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.updater_available, release.tagName),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            if (release.isPrerelease) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(6.dp),
+                                                    color = MaterialTheme.colorScheme.tertiaryContainer
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(R.string.updater_prerelease_badge),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        FilledTonalButton(
+                                            onClick = { openExternalUrl(context, release.htmlUrl) },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Download,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(stringResource(R.string.updater_download_release, release.tagName))
+                                        }
+                                    }
+                                }
+                                is UpdateCheckState.Error -> {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.ErrorOutline,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = updateCheckState.message,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                }
+                            }
+
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.updater_auto_check),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Switch(
+                                    checked = autoCheckUpdates,
+                                    onCheckedChange = onToggleAutoCheck,
+                                    modifier = Modifier.scale(0.8f)
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = onCheckNow,
+                                enabled = updateCheckState !is UpdateCheckState.Checking,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(stringResource(R.string.updater_check_now))
+                            }
+                        }
+                    }
+                }
+
+                // 1. GitHub Releases Card
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
@@ -3538,7 +3728,7 @@ private fun CheckForUpdatesDialog(
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = "v$versionName",
+                                    text = UpdateChecker.installedVersionLabel(versionName),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                                     fontWeight = FontWeight.Medium

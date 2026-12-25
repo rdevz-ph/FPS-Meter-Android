@@ -47,9 +47,6 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build debug APK
-        run: bash ./gradlew assembleDebug
-
       - name: Determine Tag
         id: determine_tag
         run: |
@@ -62,6 +59,9 @@ jobs:
             TAG="v${VERSION}"
           fi
           echo "TAG=$TAG" >> $GITHUB_ENV
+
+      - name: Build debug APK
+        run: bash ./gradlew assembleDebug -PenableUpdater=true -PbuildTag="${{ env.TAG }}" -PbuildCommit="${{ github.sha }}"
 
       - name: Rename debug APK
         run: |

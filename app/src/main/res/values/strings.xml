@@ -496,4 +496,40 @@
     <string name="analytics_selected_sessions">%d selected</string>
     <string name="analytics_clear_selection">Clear</string>
     <string name="analytics_multiselect_hint">Long-press sessions to select multiple</string>
+
+    <!-- Live Update Checker (GitHub builds only) -->
+    <string name="updater_channel_title">Update Channel</string>
+    <string name="updater_channel_stable">Stable</string>
+    <string name="updater_channel_dev">Dev</string>
+    <string name="updater_idle_hint">Tap Check Now to check GitHub Releases for updates.</string>
+    <string name="updater_checking">Checking for updates…</string>
+    <string name="updater_up_to_date">You are up to date (%1$s)</string>
+    <string name="updater_available">Update available: %1$s</string>
+    <string name="updater_prerelease_badge">Pre-release</string>
+    <string name="updater_download_release">Download %1$s</string>
+    <string name="updater_auto_check">Auto-check on launch</string>
+    <string name="updater_check_now">Check Now</string>
+    <string name="updater_notif_channel_name">App Updates</string>
+    <string name="updater_notif_channel_desc">Notifications when a new FPS Meter release is available</string>
+    <string name="updater_notif_title">FPS Meter %1$s available</string>
+    <string name="updater_notif_body">Tap to view and download the latest release on GitHub.</string>
+    <string name="about_dev">About Dev</string>
+
+    <!-- System Logs Viewer -->
+    <string name="diag_check_logs">Check Logs</string>
+    <string name="logs_screen_title">System Logs</string>
+    <string name="logs_showing_count">Showing %1$d items</string>
+    <string name="logs_copy">Copy</string>
+    <string name="logs_export_txt">Export</string>
+    <string name="logs_clear">Clear</string>
+    <string name="logs_search_placeholder">Filter logs by text or tag…</string>
+    <string name="logs_filter_debug">Debug Log.d (%1$d)</string>
+    <string name="logs_filter_info">Info Log.i (%1$d)</string>
+    <string name="logs_filter_warn">Warnings Log.w (%1$d)</string>
+    <string name="logs_filter_error">Errors Log.e (%1$d)</string>
+    <string name="logs_empty">No system logs found.</string>
+    <string name="logs_copied_toast">Logs copied to clipboard</string>
+    <string name="logs_exported_toast">Logs exported to .txt file</string>
+    <string name="logs_export_failed_toast">Failed to export logs: %1$s</string>
+    <string name="logs_cleared_toast">System log buffer cleared</string>
 </resources>

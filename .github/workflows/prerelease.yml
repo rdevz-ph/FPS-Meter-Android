@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: 'Tag name for the pre-release (e.g. v2.7-beta - leave blank to auto-detect from build.gradle.kts)'
+        description: 'Tag name for the pre-release (e.g. v2.7-dev - leave blank to auto-detect from build.gradle.kts)'
         required: false
         default: ''
       build_type:
@@ -57,10 +57,10 @@ jobs:
             TAG="${INPUT_TAG#v}"
             TAG="v${TAG}"
           else
-            if [[ "$CLEAN_VER" == *"-beta"* ]]; then
+            if [[ "$CLEAN_VER" == *"-dev"* ]]; then
               TAG="v${CLEAN_VER}"
             else
-              TAG="v${CLEAN_VER}-beta"
+              TAG="v${CLEAN_VER}-dev"
             fi
           fi
           echo "VERSION=$VERSION" >> $GITHUB_ENV
@@ -85,12 +85,13 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           BUILD_TYPE="${{ github.event.inputs.build_type || 'release' }}"
+          UPDATER_ARGS="-PenableUpdater=true -PbuildTag=${{ env.TAG }} -PbuildCommit=${{ github.sha }}"
           if [ "$BUILD_TYPE" = "debug" ]; then
-            bash ./gradlew assembleDebug
+            bash ./gradlew assembleDebug $UPDATER_ARGS
           elif [ "$BUILD_TYPE" = "both" ]; then
-            bash ./gradlew assembleRelease assembleDebug
+            bash ./gradlew assembleRelease assembleDebug $UPDATER_ARGS
           else
-            bash ./gradlew assembleRelease
+            bash ./gradlew assembleRelease $UPDATER_ARGS
           fi
 
       - name: Prepare APKs
@@ -129,7 +130,7 @@ jobs:
           COMMIT_SHA="${{ github.sha }}"
 
           CLEAN_VER="${VERSION#v}"
-          printf "## FPS Meter %s\n\n> [!WARNING]\n> This is a beta build, only use this if you want to test the app early. Features might change on the final release version.\n\n- **Current App Version:** v%s\n- **Commit Changelog:** https://github.com/%s/commit/%s\n" \
+          printf "## FPS Meter %s\n\n> [!WARNING]\n> This is a dev build, only use this if you want to test the app early. Features might change on the final release version.\n\n- **Current App Version:** v%s\n- **Commit Changelog:** https://github.com/%s/commit/%s\n" \
             "$TAG" "$CLEAN_VER" "$REPO" "$COMMIT_SHA" > release_notes.md
 
           if [ -n "$CUSTOM_NOTES" ]; then

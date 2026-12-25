@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only merged when building with -PenableUpdater=true (GitHub Releases).
+         Default F-Droid builds omit this manifest to stay 100% offline. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+</manifest>

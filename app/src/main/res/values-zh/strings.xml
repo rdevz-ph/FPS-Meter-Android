@@ -496,4 +496,40 @@
     <string name="analytics_selected_sessions">已选 %d 项</string>
     <string name="analytics_clear_selection">清除</string>
     <string name="analytics_multiselect_hint">长按会话可多选合并查看</string>
+
+    <!-- Live Update Checker (GitHub builds only) -->
+    <string name="updater_channel_title">更新渠道</string>
+    <string name="updater_channel_stable">稳定版</string>
+    <string name="updater_channel_dev">开发版</string>
+    <string name="updater_idle_hint">点击立即检查以在 GitHub Releases 中检查更新。</string>
+    <string name="updater_checking">正在检查更新…</string>
+    <string name="updater_up_to_date">已是最新版本 (%1$s)</string>
+    <string name="updater_available">发现新版本: %1$s</string>
+    <string name="updater_prerelease_badge">预发布</string>
+    <string name="updater_download_release">下载 %1$s</string>
+    <string name="updater_auto_check">启动时自动检查更新</string>
+    <string name="updater_check_now">立即检查</string>
+    <string name="updater_notif_channel_name">应用更新</string>
+    <string name="updater_notif_channel_desc">检测到 FPS Meter 新版本时发送通知</string>
+    <string name="updater_notif_title">FPS Meter %1$s 已发布</string>
+    <string name="updater_notif_body">点击前往 GitHub 查看并下载最新版本。</string>
+    <string name="about_dev">关于开发者</string>
+
+    <!-- System Logs Viewer -->
+    <string name="diag_check_logs">查看日志</string>
+    <string name="logs_screen_title">系统日志</string>
+    <string name="logs_showing_count">显示 %1$d 条记录</string>
+    <string name="logs_copy">复制</string>
+    <string name="logs_export_txt">导出</string>
+    <string name="logs_clear">清空</string>
+    <string name="logs_search_placeholder">按文本或标签筛选日志…</string>
+    <string name="logs_filter_debug">调试 Log.d (%1$d)</string>
+    <string name="logs_filter_info">信息 Log.i (%1$d)</string>
+    <string name="logs_filter_warn">警告 Log.w (%1$d)</string>
+    <string name="logs_filter_error">错误 Log.e (%1$d)</string>
+    <string name="logs_empty">暂无系统日志。</string>
+    <string name="logs_copied_toast">日志已复制到剪贴板</string>
+    <string name="logs_exported_toast">日志已导出为 .txt 文件</string>
+    <string name="logs_export_failed_toast">导出日志失败: %1$s</string>
+    <string name="logs_cleared_toast">系统日志缓冲区已清空</string>
 </resources>
