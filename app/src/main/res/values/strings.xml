@@ -92,6 +92,8 @@
     <string name="gpu_temp">GPU Temp</string>
     <string name="npu_temp">NPU Temp</string>
     <string name="cpu_load">CPU Load (%)</string>
+    <string name="cpu_freq">CPU Clock (MHz)</string>
+    <string name="cpu_freq_desc">Show live CPU frequency in MHz on both overlay styles</string>
     <string name="gpu_load">GPU Load (%)</string>
     <string name="soc_temp">SoC Temp</string>
     <string name="battery_level">Battery Level</string>

@@ -290,6 +290,7 @@ fun MainScreen(
                 putExtra(FpsOverlayService.EXTRA_SHOW_NPU_TEMP, settings.showNpuTemp)
                 putExtra(FpsOverlayService.EXTRA_SHOW_CPU_LOAD, settings.showCpuLoad)
                 putExtra(FpsOverlayService.EXTRA_SHOW_GPU_LOAD, settings.showGpuLoad)
+                putExtra(FpsOverlayService.EXTRA_SHOW_CPU_FREQ, settings.showCpuFreq)
                 putExtra(FpsOverlayService.EXTRA_GRAVITY, settings.gravity)
                 putExtra(FpsOverlayService.EXTRA_FLOATING_TOGGLE, settings.floatingToggleEnabled)
                 putExtra(FpsOverlayService.EXTRA_AUTO_HIDE_FLOATING_BUBBLE, settings.autoHideFloatingBubble)
@@ -692,6 +693,7 @@ fun MainScreen(
                             putExtra(FpsOverlayService.EXTRA_SHOW_NPU_TEMP, settings.showNpuTemp)
                             putExtra(FpsOverlayService.EXTRA_SHOW_CPU_LOAD, settings.showCpuLoad)
                             putExtra(FpsOverlayService.EXTRA_SHOW_GPU_LOAD, settings.showGpuLoad)
+                            putExtra(FpsOverlayService.EXTRA_SHOW_CPU_FREQ, settings.showCpuFreq)
                             putExtra(FpsOverlayService.EXTRA_GRAVITY, settings.gravity)
                             putExtra(FpsOverlayService.EXTRA_FLOATING_TOGGLE, settings.floatingToggleEnabled)
                             putExtra(FpsOverlayService.EXTRA_AUTO_HIDE_FLOATING_BUBBLE, settings.autoHideFloatingBubble)
@@ -747,6 +749,7 @@ fun MainScreen(
                                 putExtra(FpsOverlayService.EXTRA_SHOW_NPU_TEMP, newSettings.showNpuTemp)
                                 putExtra(FpsOverlayService.EXTRA_SHOW_CPU_LOAD, newSettings.showCpuLoad)
                                 putExtra(FpsOverlayService.EXTRA_SHOW_GPU_LOAD, newSettings.showGpuLoad)
+                                putExtra(FpsOverlayService.EXTRA_SHOW_CPU_FREQ, newSettings.showCpuFreq)
                                 putExtra(FpsOverlayService.EXTRA_GRAVITY, newSettings.gravity)
                                 putExtra(FpsOverlayService.EXTRA_FLOATING_TOGGLE, newSettings.floatingToggleEnabled)
                                 putExtra(FpsOverlayService.EXTRA_AUTO_HIDE_FLOATING_BUBBLE, newSettings.autoHideFloatingBubble)
@@ -2296,6 +2299,32 @@ fun OverlaySettingsPanel(
 
         Spacer(Modifier.height(8.dp))
 
+        // CPU Clock (MHz) toggle
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp)
+            ) {
+                Text(stringResource(R.string.cpu_freq), style = MaterialTheme.typography.labelMedium)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    stringResource(R.string.cpu_freq_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = settings.showCpuFreq,
+                onCheckedChange = { onChange(settings.copy(showCpuFreq = it)) }
+            )
+        }
+
+        Spacer(Modifier.height(8.dp))
+
         // Battery wattage / power toggle
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -2747,6 +2776,7 @@ fun OverlaySettingsPanel(
         val hasNpu = settings.showNpuTemp
         val hasCpuLoad = settings.showCpuLoad
         val hasGpuLoad = settings.showGpuLoad
+        val hasCpuFreq = settings.showCpuFreq
         val hasSoc = settings.showSocTemp
         val hasBatt = settings.showTemp
         val hasBattLevel = settings.showBatteryLevel
@@ -2758,7 +2788,7 @@ fun OverlaySettingsPanel(
         val extraOverlayCount = (if (settings.showFps) 1 else 0) +
                 (if (hasApi) 1 else 0) +
                 (if (hasMs) 1 else 0) +
-                (if (hasCpu || hasCpuLoad) 1 else 0) +
+                (if (hasCpu || hasCpuLoad || hasCpuFreq) 1 else 0) +
                 (if (hasGpu || hasGpuLoad) 1 else 0) +
                 (if (hasNpu) 1 else 0) +
                 (if (hasSoc) 1 else 0) +
@@ -2766,7 +2796,7 @@ fun OverlaySettingsPanel(
                 (if (hasBattPower) 1 else 0) +
                 (if (hasSwap) 1 else 0)
 
-        val hasThermals = hasCpu || hasGpu || hasNpu || hasCpuLoad || hasGpuLoad || hasSoc || hasBatt || hasBattLevel || hasBattPower
+        val hasThermals = hasCpu || hasGpu || hasNpu || hasCpuLoad || hasGpuLoad || hasCpuFreq || hasSoc || hasBatt || hasBattLevel || hasBattPower
         val useNextLine = !settings.singleLineOverlay && ((extraOverlayCount > 3 && hasThermals) || (hasRam && hasThermals) || (hasSwap && hasThermals))
         val isMultiLine = !settings.singleLineOverlay && (useNextLine || hasRam || hasSwap)
         val isAfterburner = settings.overlayStyle == OverlayStyle.MSI_AFTERBURNER
@@ -2871,8 +2901,8 @@ fun OverlaySettingsPanel(
                                 appendPreviewRow("NPU", Color(0xFFC084FC), listOf(npuTempStr to colorVal), showTag = settings.showNpuLabel)
                             }
 
-                            // 3. CPU row (only if CPU temp or load enabled)
-                            if (hasCpu || hasCpuLoad) {
+                            // 3. CPU row (only if CPU temp, load, or frequency enabled)
+                            if (hasCpu || hasCpuLoad || hasCpuFreq) {
                                 newPreviewLine()
                                 val cpuCells = mutableListOf<Pair<String, Color>>()
                                 if (hasCpu) {
@@ -2882,8 +2912,10 @@ fun OverlaySettingsPanel(
                                 if (hasCpuLoad) {
                                     cpuCells.add("52%" to colorVal)
                                 }
-                                val freqStr = if (settings.singleLineOverlay) "1800MHz" else "1800 MHz"
-                                cpuCells.add(freqStr to colorVal)
+                                if (hasCpuFreq) {
+                                    val freqStr = if (settings.singleLineOverlay) "1800MHz" else "1800 MHz"
+                                    cpuCells.add(freqStr to colorVal)
+                                }
                                 appendPreviewRow("CPU", colorCpu, cpuCells, showTag = settings.showCpuLabel)
                             }
 
@@ -3022,12 +3054,12 @@ fun OverlaySettingsPanel(
                                 }
 
                                 val tagSpace = if (settings.singleLineOverlay) "\u00A0" else " "
-                                if (hasCpu || hasCpuLoad) {
-                                    val cpuDisplay = when {
-                                        hasCpu && hasCpuLoad -> "42.1°C${tagSpace}52%"
-                                        hasCpuLoad -> "52%"
-                                        else -> "42.1°C"
-                                    }
+                                if (hasCpu || hasCpuLoad || hasCpuFreq) {
+                                    val cpuParts = mutableListOf<String>()
+                                    if (hasCpu) cpuParts.add("42.1°C")
+                                    if (hasCpuLoad) cpuParts.add("52%")
+                                    if (hasCpuFreq) cpuParts.add("1800MHz")
+                                    val cpuDisplay = cpuParts.joinToString(tagSpace)
                                     appendThermal("CPU", cpuDisplay, settings.showCpuLabel)
                                 }
                                 if (hasGpu || hasGpuLoad) {

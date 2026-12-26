@@ -92,6 +92,8 @@
     <string name="gpu_temp">GPU 温度</string>
     <string name="npu_temp">NPU 温度</string>
     <string name="cpu_load">CPU 占用率 (%)</string>
+    <string name="cpu_freq">CPU 频率 (MHz)</string>
+    <string name="cpu_freq_desc">在两种悬浮窗样式中显示实时 CPU 频率 (MHz)</string>
     <string name="gpu_load">GPU 占用率 (%)</string>
     <string name="soc_temp">SoC 温度</string>
     <string name="battery_level">电池电量</string>

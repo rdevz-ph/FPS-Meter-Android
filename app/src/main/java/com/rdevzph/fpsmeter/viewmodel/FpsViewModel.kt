@@ -56,6 +56,7 @@ data class OverlaySettings(
     val showNpuTemp: Boolean = false,
     val showCpuLoad: Boolean = false,
     val showGpuLoad: Boolean = false,
+    val showCpuFreq: Boolean = false,
     val gravity: Int = Gravity.TOP or Gravity.START,
     val floatingToggleEnabled: Boolean = false,
     val autoHideFloatingBubble: Boolean = false,
@@ -125,6 +126,7 @@ data class OverlaySettings(
         private const val KEY_SHOW_NPU_TEMP = "show_npu_temp"
         private const val KEY_SHOW_CPU_LOAD = "show_cpu_load"
         private const val KEY_SHOW_GPU_LOAD = "show_gpu_load"
+        private const val KEY_SHOW_CPU_FREQ = "show_cpu_freq"
         private const val KEY_GRAVITY = "gravity"
         private const val KEY_FLOATING_TOGGLE = "floating_toggle"
         private const val KEY_AUTO_HIDE_FLOATING_BUBBLE = "auto_hide_floating_bubble"
@@ -194,6 +196,7 @@ data class OverlaySettings(
                 showNpuTemp = prefs.getBoolean(KEY_SHOW_NPU_TEMP, defaultSettings.showNpuTemp),
                 showCpuLoad = prefs.getBoolean(KEY_SHOW_CPU_LOAD, defaultSettings.showCpuLoad),
                 showGpuLoad = prefs.getBoolean(KEY_SHOW_GPU_LOAD, defaultSettings.showGpuLoad),
+                showCpuFreq = prefs.getBoolean(KEY_SHOW_CPU_FREQ, defaultSettings.showCpuFreq),
                 gravity = prefs.getInt(KEY_GRAVITY, defaultSettings.gravity),
                 floatingToggleEnabled = prefs.getBoolean(KEY_FLOATING_TOGGLE, defaultSettings.floatingToggleEnabled),
                 autoHideFloatingBubble = prefs.getBoolean(KEY_AUTO_HIDE_FLOATING_BUBBLE, defaultSettings.autoHideFloatingBubble),
@@ -263,6 +266,7 @@ data class OverlaySettings(
                 putBoolean(KEY_SHOW_NPU_TEMP, settings.showNpuTemp)
                 putBoolean(KEY_SHOW_CPU_LOAD, settings.showCpuLoad)
                 putBoolean(KEY_SHOW_GPU_LOAD, settings.showGpuLoad)
+                putBoolean(KEY_SHOW_CPU_FREQ, settings.showCpuFreq)
                 putInt(KEY_GRAVITY, settings.gravity)
                 putBoolean(KEY_FLOATING_TOGGLE, settings.floatingToggleEnabled)
                 putBoolean(KEY_AUTO_HIDE_FLOATING_BUBBLE, settings.autoHideFloatingBubble)

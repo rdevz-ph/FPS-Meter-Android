@@ -3,6 +3,7 @@ package com.rdevzph.fpsmeter.util
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import java.io.File
 import java.util.Locale
 
@@ -50,8 +51,18 @@ object DeviceHardwareHelper {
         return result
     }
 
+    private const val CPU_FREQ_CACHE_MS = 1000L
+    @Volatile
+    private var lastCpuFreqReadMs: Long = 0L
+    @Volatile
+    private var cachedCpuFreqMhz: Int = 0
+
     fun getCpuFrequencyMhz(): Int {
-        return try {
+        val now = SystemClock.elapsedRealtime()
+        if (lastCpuFreqReadMs > 0L && (now - lastCpuFreqReadMs) < CPU_FREQ_CACHE_MS) {
+            return cachedCpuFreqMhz
+        }
+        val mhz = try {
             val f = File("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq")
             if (f.exists() && f.canRead()) {
                 val khz = f.readText().trim().toIntOrNull() ?: 0
@@ -62,6 +73,9 @@ object DeviceHardwareHelper {
         } catch (_: Exception) {
             0
         }
+        cachedCpuFreqMhz = mhz
+        lastCpuFreqReadMs = now
+        return mhz
     }
 
     fun getUsedRamMb(context: Context): Int {
