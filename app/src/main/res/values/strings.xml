@@ -509,6 +509,11 @@
     <string name="updater_release_type">Type: %1$s</string>
     <string name="updater_release_date">Released: %1$s</string>
     <string name="updater_download_release">Download %1$s</string>
+    <string name="updater_whats_changed">What\'s Changed</string>
+    <string name="updater_known_issues">Known Issues</string>
+    <string name="updater_direct_download_apk">Download Update</string>
+    <string name="updater_view_on_github">View on GitHub</string>
+    <string name="updater_no_notes_fallback">View the full release notes on GitHub.</string>
     <string name="updater_auto_check">Auto-check on launch</string>
     <string name="updater_check_now">Check Now</string>
     <string name="updater_notif_channel_name">App Updates</string>

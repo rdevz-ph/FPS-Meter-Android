@@ -145,4 +145,46 @@ class UpdateCheckerTest {
         assertNull(UpdateChecker.parseLatestEntryFromAtom("not xml"))
         assertNull(UpdateChecker.parseReleaseFromTagUrl("https://github.com/rdevz-ph/FPS-Meter-Android/releases"))
     }
+
+    @Test
+    fun extractReleaseSections_filtersOnlyWhatsChangedAndKnownIssues() {
+        val escapedHtml = """
+            &lt;h1&gt;FPS Meter Android v4.6&lt;/h1&gt;
+            &lt;h3&gt;What's Changed&lt;/h3&gt;
+            &lt;ul&gt;
+            &lt;li&gt;Added Qualcomm KGSL &lt;code&gt;gpubusy&lt;/code&gt; fallback support.&lt;/li&gt;
+            &lt;li&gt;Fixed PDF export hardware bitmap error.&lt;/li&gt;
+            &lt;/ul&gt;
+            &lt;h3&gt;Known Issues&lt;/h3&gt;
+            &lt;ul&gt;
+            &lt;li&gt;None. You tell me :)&lt;/li&gt;
+            &lt;/ul&gt;
+            &lt;h3&gt;Features&lt;/h3&gt;
+            &lt;ul&gt;
+            &lt;li&gt;Should be filtered out&lt;/li&gt;
+            &lt;/ul&gt;
+            &lt;h3&gt;Requirements&lt;/h3&gt;
+            &lt;ul&gt;
+            &lt;li&gt;Android 8.0+&lt;/li&gt;
+            &lt;/ul&gt;
+        """.trimIndent()
+
+        val (whatsChanged, knownIssues) = UpdateChecker.extractReleaseSections(escapedHtml)
+        assertEquals(2, whatsChanged.size)
+        assertEquals("Added Qualcomm KGSL gpubusy fallback support.", whatsChanged[0])
+        assertEquals("Fixed PDF export hardware bitmap error.", whatsChanged[1])
+        assertEquals(1, knownIssues.size)
+        assertEquals("None. You tell me :)", knownIssues[0])
+
+        val release = GitHubReleaseInfo(
+            tagName = "v4.6-dev",
+            name = "FPS Meter v4.6-dev",
+            htmlUrl = "https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.6-dev",
+            isPrerelease = true
+        )
+        assertEquals(
+            "https://github.com/rdevz-ph/FPS-Meter-Android/releases/download/v4.6-dev/FPS-Meter-v4.6-dev-release.apk",
+            release.directApkUrl
+        )
+    }
 }

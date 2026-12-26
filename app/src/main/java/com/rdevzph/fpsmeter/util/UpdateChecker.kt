@@ -37,8 +37,13 @@ data class GitHubReleaseInfo(
     val htmlUrl: String,
     val isPrerelease: Boolean,
     val commitSha: String? = null,
-    val publishedAt: String? = null
-)
+    val publishedAt: String? = null,
+    val whatsChanged: List<String> = emptyList(),
+    val knownIssues: List<String> = emptyList()
+) {
+    val directApkUrl: String
+        get() = "https://github.com/rdevz-ph/FPS-Meter-Android/releases/download/$tagName/FPS-Meter-$tagName-release.apk"
+}
 
 sealed class UpdateCheckState {
     data object Idle : UpdateCheckState()
@@ -209,8 +214,12 @@ object UpdateChecker {
 
             val release = parseReleaseFromTagUrl(resolvedUrl, isPrereleaseOverride = false) ?: return null
             val atomXml = runCatching { fetchAtomFeedXml(currentVersion) }.getOrNull()
-            val releaseDate = atomXml?.let { findEntryDateInAtom(it, release.tagName) }
-            return release.copy(publishedAt = releaseDate)
+            val atomMeta = atomXml?.let { findEntryMetadataInAtom(it, release.tagName) }
+            return release.copy(
+                publishedAt = atomMeta?.publishedAt,
+                whatsChanged = atomMeta?.whatsChanged.orEmpty(),
+                knownIssues = atomMeta?.knownIssues.orEmpty()
+            )
         } finally {
             connection?.disconnect()
         }
@@ -248,7 +257,9 @@ object UpdateChecker {
         title: String? = null,
         isPrereleaseOverride: Boolean? = null,
         commitSha: String? = null,
-        publishedAt: String? = null
+        publishedAt: String? = null,
+        whatsChanged: List<String> = emptyList(),
+        knownIssues: List<String> = emptyList()
     ): GitHubReleaseInfo? {
         val marker = "/releases/tag/"
         val idx = url.indexOf(marker)
@@ -264,9 +275,17 @@ object UpdateChecker {
             htmlUrl = fullUrl,
             isPrerelease = isPrerelease,
             commitSha = commitSha,
-            publishedAt = publishedAt
+            publishedAt = publishedAt,
+            whatsChanged = whatsChanged,
+            knownIssues = knownIssues
         )
     }
+
+    internal data class AtomEntryMetadata(
+        val publishedAt: String?,
+        val whatsChanged: List<String>,
+        val knownIssues: List<String>
+    )
 
     internal fun parseLatestEntryFromAtom(xml: String): GitHubReleaseInfo? {
         val entryMatch = Regex("<entry\\b[^>]*>([\\s\\S]*?)</entry>").find(xml) ?: return null
@@ -283,32 +302,119 @@ object UpdateChecker {
         val commitMatch = Regex("/commit/([0-9a-fA-F]{7,40})").find(entryBody)
         val commitSha = commitMatch?.groupValues?.getOrNull(1)?.lowercase()
 
-        val updatedMatch = Regex("<updated[^>]*>([^<]+)</updated>").find(entryBody)
-        val publishedAt = updatedMatch?.groupValues?.getOrNull(1)?.trim()?.let(::formatReleaseDate)
+        val meta = parseEntryMetadata(entryBody)
 
         return parseReleaseFromTagUrl(
             href,
             title = title,
             commitSha = commitSha,
-            publishedAt = publishedAt
+            publishedAt = meta.publishedAt,
+            whatsChanged = meta.whatsChanged,
+            knownIssues = meta.knownIssues
         )
     }
 
-    internal fun findEntryDateInAtom(xml: String, tagName: String): String? {
+    internal fun findEntryMetadataInAtom(xml: String, tagName: String): AtomEntryMetadata? {
         val normalizedTarget = normalizeTag(tagName)
         val entryRegex = Regex("<entry\\b[^>]*>([\\s\\S]*?)</entry>")
         val linkRegex = Regex("<link\\b[^>]*href=[\"']([^\"']+/releases/tag/[^\"']+)[\"'][^>]*/?>")
-        val updatedRegex = Regex("<updated[^>]*>([^<]+)</updated>")
         for (match in entryRegex.findAll(xml)) {
             val body = match.groupValues[1]
             val href = linkRegex.find(body)?.groupValues?.getOrNull(1) ?: continue
             val parsed = parseReleaseFromTagUrl(href) ?: continue
             if (normalizeTag(parsed.tagName) == normalizedTarget) {
-                val rawDate = updatedRegex.find(body)?.groupValues?.getOrNull(1)?.trim() ?: return null
-                return formatReleaseDate(rawDate)
+                return parseEntryMetadata(body)
             }
         }
         return null
+    }
+
+    internal fun findEntryDateInAtom(xml: String, tagName: String): String? =
+        findEntryMetadataInAtom(xml, tagName)?.publishedAt
+
+    private fun parseEntryMetadata(entryBody: String): AtomEntryMetadata {
+        val updatedMatch = Regex("<updated[^>]*>([^<]+)</updated>").find(entryBody)
+        val publishedAt = updatedMatch?.groupValues?.getOrNull(1)?.trim()?.let(::formatReleaseDate)
+
+        val contentMatch = Regex("<content\\b[^>]*>([\\s\\S]*?)</content>").find(entryBody)
+        val rawContent = contentMatch?.groupValues?.getOrNull(1).orEmpty()
+        val (whatsChanged, knownIssues) = extractReleaseSections(rawContent)
+
+        return AtomEntryMetadata(
+            publishedAt = publishedAt,
+            whatsChanged = whatsChanged,
+            knownIssues = knownIssues
+        )
+    }
+
+    /**
+     * Parses GitHub Atom HTML content and extracts ONLY "What's Changed" (or "Release Notes")
+     * and "Known Issues" sections, filtering out Features, Requirements, Installation guides, etc.
+     */
+    internal fun extractReleaseSections(escapedHtml: String): Pair<List<String>, List<String>> {
+        if (escapedHtml.isBlank()) return emptyList<String>() to emptyList()
+        val html = unescapeHtml(escapedHtml)
+
+        val headingRegex = Regex("<h[2-4][^>]*>([\\s\\S]*?)</h[2-4]>", RegexOption.IGNORE_CASE)
+        val matches = headingRegex.findAll(html).toList()
+        if (matches.isEmpty()) return emptyList<String>() to emptyList()
+
+        val whatsChanged = mutableListOf<String>()
+        val knownIssues = mutableListOf<String>()
+
+        for (i in matches.indices) {
+            val headingText = stripHtmlTags(matches[i].groupValues[1]).trim()
+            val sectionStart = matches[i].range.last + 1
+            val sectionEnd = if (i + 1 < matches.size) matches[i + 1].range.first else html.length
+            val sectionHtml = html.substring(sectionStart, sectionEnd)
+
+            val lowerHeading = headingText.lowercase()
+            val targetList = when {
+                lowerHeading.contains("what's changed") ||
+                    lowerHeading.contains("whats changed") ||
+                    lowerHeading.contains("release notes") -> whatsChanged
+                lowerHeading.contains("known issues") -> knownIssues
+                else -> null
+            } ?: continue
+
+            val liMatches = Regex("<li[^>]*>([\\s\\S]*?)</li>", RegexOption.IGNORE_CASE)
+                .findAll(sectionHtml)
+                .map { stripHtmlTags(it.groupValues[1]).trim() }
+                .filter { it.isNotEmpty() }
+                .toList()
+
+            if (liMatches.isNotEmpty()) {
+                targetList.addAll(liMatches)
+            } else {
+                // Fallback to paragraph text if a section has plain lines without <li>
+                val pMatches = Regex("<p[^>]*>([\\s\\S]*?)</p>", RegexOption.IGNORE_CASE)
+                    .findAll(sectionHtml)
+                    .map { stripHtmlTags(it.groupValues[1]).trim() }
+                    .filter { it.isNotEmpty() && !it.startsWith("For the complete release history", ignoreCase = true) }
+                    .toList()
+                targetList.addAll(pMatches)
+            }
+        }
+
+        return whatsChanged to knownIssues
+    }
+
+    private fun unescapeHtml(text: String): String {
+        return text
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace("&apos;", "'")
+            .replace("&nbsp;", " ")
+            .replace("&amp;", "&")
+    }
+
+    private fun stripHtmlTags(html: String): String {
+        return html
+            .replace(Regex("<[^>]+>"), "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
     }
 
     internal fun formatReleaseDate(isoDate: String): String? {

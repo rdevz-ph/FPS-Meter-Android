@@ -509,6 +509,11 @@
     <string name="updater_release_type">类型: %1$s</string>
     <string name="updater_release_date">发布日期: %1$s</string>
     <string name="updater_download_release">下载 %1$s</string>
+    <string name="updater_whats_changed">更新内容</string>
+    <string name="updater_known_issues">已知问题</string>
+    <string name="updater_direct_download_apk">下载更新</string>
+    <string name="updater_view_on_github">在 GitHub 上查看</string>
+    <string name="updater_no_notes_fallback">请在 GitHub 查看完整发布说明。</string>
     <string name="updater_auto_check">启动时自动检查更新</string>
     <string name="updater_check_now">立即检查</string>
     <string name="updater_notif_channel_name">应用更新</string>

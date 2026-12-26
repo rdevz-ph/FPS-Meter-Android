@@ -3441,6 +3441,16 @@ private fun CheckForUpdatesDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    var previewRelease by remember { mutableStateOf<com.rdevzph.fpsmeter.util.GitHubReleaseInfo?>(null) }
+
+    previewRelease?.let { release ->
+        ReleaseNotesDownloadDialog(
+            release = release,
+            onDownloadApk = { openExternalUrl(context, release.directApkUrl) },
+            onViewOnGitHub = { openExternalUrl(context, release.htmlUrl) },
+            onDismiss = { previewRelease = null }
+        )
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -3623,7 +3633,7 @@ private fun CheckForUpdatesDialog(
                                             }
                                         }
                                         FilledTonalButton(
-                                            onClick = { openExternalUrl(context, release.htmlUrl) },
+                                            onClick = { previewRelease = release },
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Icon(
@@ -3824,6 +3834,169 @@ private fun CheckForUpdatesDialog(
         confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.common_dismiss))
+            }
+        }
+    )
+}
+
+@Composable
+private fun ReleaseNotesDownloadDialog(
+    release: com.rdevzph.fpsmeter.util.GitHubReleaseInfo,
+    onDownloadApk: () -> Unit,
+    onViewOnGitHub: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = glassDialogContainerColor(),
+        title = {
+            ApplyDialogGlassBlur()
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.NewReleases,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "FPS Meter ${release.tagName}",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    IconButton(
+                        onClick = onViewOnGitHub,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                            contentDescription = stringResource(R.string.updater_view_on_github),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                val typeLabel = if (release.isPrerelease) {
+                    stringResource(R.string.updater_prerelease_badge)
+                } else {
+                    stringResource(R.string.updater_channel_stable)
+                }
+                val metaLine = if (!release.publishedAt.isNullOrBlank()) {
+                    "${stringResource(R.string.updater_release_type, typeLabel)}  •  ${stringResource(R.string.updater_release_date, release.publishedAt)}"
+                } else {
+                    stringResource(R.string.updater_release_type, typeLabel)
+                }
+                Text(
+                    text = metaLine,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (release.whatsChanged.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = stringResource(R.string.updater_whats_changed),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        release.whatsChanged.forEach { item ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "•",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = item,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                                    lineHeight = 18.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (release.knownIssues.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = stringResource(R.string.updater_known_issues),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        release.knownIssues.forEach { item ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "•",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = item,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                                    lineHeight = 18.sp
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (release.whatsChanged.isEmpty() && release.knownIssues.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.updater_no_notes_fallback),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_dismiss))
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDownloadApk,
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Download,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.updater_direct_download_apk),
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         }
     )
