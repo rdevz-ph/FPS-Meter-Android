@@ -9,7 +9,7 @@
   [![API](https://img.shields.io/badge/API-26%2B-10b981?style=for-the-badge)](https://android.com)
   [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
   [![License](https://img.shields.io/badge/license-MIT-4f46e5?style=for-the-badge)](./LICENSE)
-  [![Version](https://img.shields.io/badge/version-4.6-f59e0b?style=for-the-badge)](https://github.com/rdevz-ph/FPS-Meter-Android/releases/latest)
+  [![Version](https://img.shields.io/badge/version-4.7-f59e0b?style=for-the-badge)](https://github.com/rdevz-ph/FPS-Meter-Android/releases/latest)
   [![Downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fmy-release-badge-api.netlify.app%2Fapi%2Fbadge%3Fowner%3Drdevz-ph%26repo%3DFPS-Meter-Android%26mode%3Djson&query=%24.downloads&label=downloads&color=2563eb&style=for-the-badge)](https://github.com/rdevz-ph/FPS-Meter-Android/releases)
   [![Telegram](https://img.shields.io/badge/Telegram-@fpsmeterandroid-24A1DE?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/fpsmeterandroid)
   [![F-Droid](https://img.shields.io/f-droid/v/com.rdevzph.fpsmeter?style=for-the-badge&logo=f-droid&logoColor=white)](https://f-droid.org/en/packages/com.rdevzph.fpsmeter/)
@@ -95,7 +95,7 @@ Built by **Romel** ([@rdevz-ph](https://github.com/rdevz-ph))
 - Portfolio: [https://romel-portfolio.vercel.app/](https://romel-portfolio.vercel.app/)
 
 ## Privacy Policy
-FPS Meter Android operates completely offline. It does not collect, monitor, or transmit any personal data. You can read the full policy at [Privacy Policy](https://rdevz-ph.github.io/FPS-Meter-Android/privacy.html).
+FPS Meter Android is offline-first and does not collect, monitor, or transmit any personal data. F-Droid builds have no internet permission and operate completely offline, while GitHub builds include an optional in-app update checker that only contacts GitHub Releases to check for new versions. You can read the full policy at [Privacy Policy](https://rdevz-ph.github.io/FPS-Meter-Android/privacy.html).
 
 ## Contributing
 

@@ -26,8 +26,8 @@ android {
         applicationId = "com.rdevzph.fpsmeter"
         minSdk = 26
         targetSdk = 36
-        versionCode = 38
-        versionName = "4.6"
+        versionCode = 39
+        versionName = "4.7"
 
         buildConfigField("boolean", "ENABLE_UPDATER", enableUpdater.toString())
         buildConfigField("String", "BUILD_TAG", "\"$buildTagProp\"")

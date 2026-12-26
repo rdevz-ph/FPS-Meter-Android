@@ -241,6 +241,18 @@ fun DeviceDiagnosticsScreen(
                 },
                 actions = {
                     IconButton(
+                        onClick = {
+                            val report = formatMarkdownReport(diagnosticData)
+                            shareViaIntent(context, diagnosticData, report)
+                        },
+                        enabled = !isLoading
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Share,
+                            contentDescription = stringResource(R.string.diag_share)
+                        )
+                    }
+                    IconButton(
                         onClick = { loadDiagnostics() },
                         enabled = !isLoading
                     ) {
@@ -266,15 +278,19 @@ fun DeviceDiagnosticsScreen(
             // Action buttons row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Button(
                     onClick = {
                         val report = formatMarkdownReport(diagnosticData)
                         shareToGitHub(context, diagnosticData, report)
                     },
-                    modifier = Modifier.weight(1.3f),
-                    shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier
+                        .weight(1.3f)
+                        .height(40.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.OpenInNew,
@@ -296,8 +312,11 @@ fun DeviceDiagnosticsScreen(
                         val report = formatMarkdownReport(diagnosticData)
                         copyToClipboard(context, report)
                     },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(12.dp)
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(40.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.ContentCopy,
@@ -313,43 +332,21 @@ fun DeviceDiagnosticsScreen(
                     )
                 }
 
-                IconButton(
-                    onClick = {
-                        val report = formatMarkdownReport(diagnosticData)
-                        shareViaIntent(context, diagnosticData, report)
-                    },
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                Surface(
+                    onClick = { showLogsScreen = true },
+                    modifier = Modifier.size(40.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Share,
-                        contentDescription = stringResource(R.string.diag_share),
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.Description,
+                            contentDescription = stringResource(R.string.diag_check_logs),
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            OutlinedButton(
-                onClick = { showLogsScreen = true },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Description,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    stringResource(R.string.diag_check_logs),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
             }
 
             Spacer(Modifier.height(16.dp))

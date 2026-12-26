@@ -1,0 +1,2 @@
+- Added Check Logs in Device Diagnostics to view the app's own system logs directly from Android's log buffer with search, level filters, copy, clear, and .txt file export.
+- Added a CPU Clock (MHz) toggle in Display Elements to show or hide live CPU frequency on both the Default Pill and MSI Afterburner (RTSS) overlays, with 1-second caching for steady readings.

@@ -1,8 +1,9 @@
-# FPS Meter Android v4.6
+# FPS Meter Android v4.7
 
 ### What's Changed
-- Added Qualcomm KGSL `gpubusy` fallback support for live GPU load monitoring and Device Diagnostics on Snapdragon devices where `gpu_busy_percentage` and `devfreq/gpu_load` are restricted.
-- Fixed saving a Game Analytics screenshot as a PDF failing with a "Software rendering doesn't support hardware bitmaps" error by converting hardware bitmaps to software format before export.
+- Added an in-app Check for Updates feature with Stable and Dev update channels, automatic update checks on launch, update notifications, and a scrollable release notes dialog (What's Changed and Known Issues) with a direct APK download button (GitHub builds only; F-Droid builds remain offline with no internet permission).
+- Added Check Logs in Device Diagnostics to view the app's own system logs directly from Android's log buffer with search, level filters, copy, clear, and `.txt` file export.
+- Added a CPU Clock (MHz) toggle in Display Elements to show or hide live CPU frequency on both the Default Pill and MSI Afterburner (RTSS) overlays, with 1-second caching to keep readings steady.
 
 ### Known Issues
 - None. You tell me :)

@@ -4,6 +4,15 @@ All notable changes to the FPS Meter project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v4.7] - 2026-12-26
+
+### Added
+- Added an in-app Check for Updates feature with Stable and Dev update channels, automatic update checks on launch, update notifications, and a scrollable release notes dialog (What's Changed and Known Issues) with a direct APK download button (GitHub builds only; F-Droid builds remain offline with no internet permission).
+- Added Check Logs in Device Diagnostics to view the app's own system logs directly from Android's log buffer with search, level filters, copy, clear, and `.txt` file export.
+- Added a CPU Clock (MHz) toggle in Display Elements to show or hide live CPU frequency on both the Default Pill and MSI Afterburner (RTSS) overlays, with 1-second caching to keep readings steady.
+
+---
+
 ## [v4.6] - 2026-12-24
 
 ### Added
@@ -484,6 +493,7 @@ Requested in [#47](https://github.com/rdevz-ph/FPS-Meter-Android/issues/47).
 
 ---
 
+[v4.7]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.7
 [v4.6]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.6
 [v4.5]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.5
 [v4.4]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.4
