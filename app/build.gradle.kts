@@ -1,3 +1,9 @@
+/*
+ * FPS Meter Android
+ * Copyright (c) 2026 Romel Brosas (https://github.com/rdevz-ph/FPS-Meter-Android)
+ * SPDX-License-Identifier: MIT
+ */
+
 import java.util.Properties
 import java.io.FileInputStream
 
