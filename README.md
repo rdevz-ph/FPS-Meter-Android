@@ -14,6 +14,7 @@
   [![Telegram](https://img.shields.io/badge/Telegram-@fpsmeterandroid-24A1DE?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/fpsmeterandroid)
   [![F-Droid](https://img.shields.io/f-droid/v/com.rdevzph.fpsmeter?style=for-the-badge&logo=f-droid&logoColor=white)](https://f-droid.org/en/packages/com.rdevzph.fpsmeter/)
   [![Website](https://img.shields.io/badge/Website-Live%20Showcase-00e676?style=for-the-badge&logo=googlechrome&logoColor=white)](https://rdevz-ph.github.io/FPS-Meter-Android/)
+  [![Crowdin](https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fbadges.crowdin.net%2Ffps-meter-android%2Flocalized.svg&query=%2F%2F*%5Blocal-name()%3D'text'%5D%5B4%5D&suffix=%20translated&label=Crowdin&color=2E3340&style=for-the-badge&logo=crowdin&logoColor=white)](https://crowdin.com/project/fps-meter-android)
   [![Privacy Policy](https://img.shields.io/badge/Privacy-Offline%20First-00e5ff?style=for-the-badge)](https://rdevz-ph.github.io/FPS-Meter-Android/privacy.html)
 
   <p align="center">
@@ -101,7 +102,11 @@ FPS Meter Android is offline-first and does not collect, monitor, or transmit an
 
 Contributions are always welcome. Check out our [Contributing Guide](CONTRIBUTING.md) to get started.
 
-If you are interested in translating FPS Meter to your language, take a look at our [Translation Guide and Template](TRANSLATION_TEMPLATE.md).
+### Translations
+
+<a href="https://crowdin.com/project/fps-meter-android"><img src="https://badges.crowdin.net/badge/dark/crowdin-on-light.png" alt="Translated with Crowdin" height="44" /></a>
+
+Help translate FPS Meter into your language on [Crowdin](https://crowdin.com/project/fps-meter-android). If you prefer translating manually via pull request or issue, see the [Translation Guide and Template](TRANSLATION_TEMPLATE.md).
 
 ## License
 

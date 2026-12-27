@@ -67,14 +67,24 @@ If you have an idea for a new feature or improvement:
 
 Translating FPS Meter into different languages is one of the easiest and most valuable ways to help the project. Non-technical users can also contribute translations easily.
 
-We have a dedicated guide and template for translators:
+### Recommended: Translate on Crowdin
+
+The easiest way to translate FPS Meter is through our [Crowdin project](https://crowdin.com/project/fps-meter-android):
+1. Sign in to Crowdin and pick your language.
+2. Translate or review strings directly in the web editor (no Git or XML editing required).
+3. Approved translations sync automatically to this repository via pull request.
+4. If your language is not listed yet, open a GitHub issue to request it.
+
+### Manual Translation (Alternative)
+
+If you prefer translating manually:
 - See the [Translation Guide and Template](TRANSLATION_TEMPLATE.md) for step-by-step instructions.
 - If you prefer submitting your translation through an issue without opening a pull request, you can use our [Translation Issue Template](.github/ISSUE_TEMPLATE/translation.md).
 
-Quick summary of translating:
+Quick guidelines for all translators:
 1. The English source strings are located at `app/src/main/res/values/strings.xml`.
-2. Translations belong in `app/src/main/res/values-<language_code>/strings.xml` (for example, `values-es` for Spanish or `values-ja` for Japanese).
-3. Keep all string names and format variables (`%s`, `%d`) unchanged.
+2. Translations belong in `app/src/main/res/values-<language_code>/strings.xml` (for example, `values-es-rES` for Spanish or `values-ja-rJP` for Japanese).
+3. Keep all string names and format variables (`%s`, `%d`, `%1$s`) unchanged.
 4. Keep technical and brand names (`FPS Meter`, `Shizuku`, `SurfaceFlinger`, `Vulkan`, `OpenGL ES`) in their original form.
 
 ---
