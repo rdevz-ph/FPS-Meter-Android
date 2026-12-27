@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">FPS Meter</string>
-    <string name="quick_settings_tile_label">FPS Meter</string>
+    <string name="app_name" translatable="false">FPS Meter</string>
+    <string name="quick_settings_tile_label" translatable="false">FPS Meter</string>
     <string name="accessibility_service_desc">Automatically activates or deactivates the FPS overlay when designated apps and games are launched or closed.</string>
 
     <!-- Common -->
@@ -72,9 +72,9 @@
     <string name="show_fps">Show FPS</string>
     <string name="show_fps_desc">Display real-time FPS on the overlay</string>
     <string name="fps_measurement_provider">FPS Measurement Provider</string>
-    <string name="provider_choreographer">Choreographer</string>
+    <string name="provider_choreographer" translatable="false">Choreographer</string>
     <string name="provider_choreographer_desc">Display pace (Default)</string>
-    <string name="provider_surfaceflinger">SurfaceFlinger</string>
+    <string name="provider_surfaceflinger" translatable="false">SurfaceFlinger</string>
     <string name="provider_surfaceflinger_real">Real Game FPS</string>
     <string name="sf_method_timestats_label">Measure using TimeStats</string>
     <string name="sf_method_latency_label">Measure using Latency</string>
@@ -120,7 +120,7 @@
     <string name="overlay_style">Overlay Style</string>
     <string name="overlay_style_desc">Choose between the default compact pill and the MSI Afterburner Style (RTSS) layout</string>
     <string name="overlay_style_default">Default</string>
-    <string name="overlay_style_afterburner">RTSS</string>
+    <string name="overlay_style_afterburner" translatable="false">RTSS</string>
     <string name="show_chip_name">Show Chip Name</string>
     <string name="show_chip_name_desc">Display the processor or SoC model name at the top of the RTSS overlay</string>
     <string name="position_presets">Position Presets</string>
@@ -193,8 +193,8 @@
     <string name="section_language">Language</string>
     <string name="language_title">App Language</string>
     <string name="language_system">Follow System</string>
-    <string name="language_english">English</string>
-    <string name="language_chinese">简体中文</string>
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_chinese" translatable="false">简体中文</string>
 
     <!-- Device Diagnostics -->
     <string name="section_diagnostics">Diagnostics</string>
@@ -325,7 +325,7 @@
     <string name="crash_desc">An unexpected error occurred. You can report this issue on GitHub or share logs to help fix it.</string>
     <string name="label_exception">EXCEPTION</string>
     <string name="label_version">VERSION</string>
-    <string name="label_android">ANDROID</string>
+    <string name="label_android" translatable="false">ANDROID</string>
     <string name="file_issue_github">File Issue on GitHub</string>
     <string name="copy_report">Copy Report</string>
     <string name="restart_app">Restart App</string>
@@ -378,7 +378,7 @@
     <string name="bench_acceptable">Acceptable Performance</string>
     <string name="bench_throttling">Heavy Throttling</string>
     <string name="bench_device_prefix">Device: %s</string>
-    <string name="bench_footer">FPS Meter for Android • rdevz-ph</string>
+    <string name="bench_footer" translatable="false">FPS Meter for Android • rdevz-ph</string>
     <string name="share_benchmark_scorecard">Share Benchmark Scorecard</string>
     <string name="bench_share_text">FPS Benchmark for %1$s: Avg %2$d FPS, Peak %3$d FPS, Min %4$d FPS recorded with FPS Meter Android\nhttps://github.com/rdevz-ph/FPS-Meter-Android</string>
     <string name="bench_card_failed">Failed to generate benchmark card: %s</string>
@@ -418,7 +418,7 @@
     <string name="analytics_cpu_temp_label">CPU</string>
     <string name="analytics_gpu_temp_label">GPU</string>
     <string name="analytics_power_label">Power(W)</string>
-    <string name="analytics_fps_chart">FPS</string>
+    <string name="analytics_fps_chart" translatable="false">FPS</string>
     <string name="analytics_temp_chart">Temperature (°C)</string>
     <string name="analytics_frametime_chart">Frame Time (ms)</string>
     <string name="analytics_export_csv">Export CSV</string>
@@ -439,7 +439,7 @@
     <string name="total_play_time">Total: %s</string>
     <string name="session_count_label">%d sessions</string>
     <string name="last_played_label">Last played: %s</string>
-    <string name="smoothness_score_label">&gt;=45FPS</string>
+    <string name="smoothness_score_label" translatable="false">&gt;=45FPS</string>
 
     <!-- Quick Setup Wizard -->
     <string name="quick_setup_title">Quick Setup</string>

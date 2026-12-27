@@ -1,6 +1,4 @@
 <resources>
-    <string name="app_name">FPS Meter</string>
-    <string name="quick_settings_tile_label">FPS Meter</string>
     <string name="accessibility_service_desc">当指定的应用和游戏启动或关闭时，自动启用或停用帧率悬浮窗。</string>
 
     <!-- Common -->
@@ -72,9 +70,7 @@
     <string name="show_fps">显示帧率</string>
     <string name="show_fps_desc">在悬浮窗上显示实时帧率</string>
     <string name="fps_measurement_provider">帧率测量方式</string>
-    <string name="provider_choreographer">Choreographer</string>
     <string name="provider_choreographer_desc">显示节奏（默认）</string>
-    <string name="provider_surfaceflinger">SurfaceFlinger</string>
     <string name="provider_surfaceflinger_real">真实游戏帧率</string>
     <string name="sf_method_timestats_label">使用时间统计 (TimeStats)</string>
     <string name="sf_method_latency_label">使用延迟测量 (Latency)</string>
@@ -120,7 +116,6 @@
     <string name="overlay_style">悬浮窗样式</string>
     <string name="overlay_style_desc">在默认紧凑悬浮窗与 MSI Afterburner 风格 (RTSS) 硬件遥测布局之间切换</string>
     <string name="overlay_style_default">默认</string>
-    <string name="overlay_style_afterburner">RTSS</string>
     <string name="show_chip_name">显示芯片名称</string>
     <string name="show_chip_name_desc">在 RTSS 悬浮窗顶部显示处理器或 SoC 型号名称</string>
     <string name="position_presets">位置预设</string>
@@ -193,8 +188,6 @@
     <string name="section_language">语言</string>
     <string name="language_title">应用语言</string>
     <string name="language_system">跟随系统</string>
-    <string name="language_english">English</string>
-    <string name="language_chinese">简体中文</string>
 
     <!-- Device Diagnostics -->
     <string name="section_diagnostics">诊断</string>
@@ -325,7 +318,6 @@
     <string name="crash_desc">发生了意外错误。你可以在 GitHub 上反馈此问题，或分享日志以帮助修复。</string>
     <string name="label_exception">异常</string>
     <string name="label_version">版本</string>
-    <string name="label_android">ANDROID</string>
     <string name="file_issue_github">在 GitHub 上反馈</string>
     <string name="copy_report">复制报告</string>
     <string name="restart_app">重启应用</string>
@@ -378,7 +370,6 @@
     <string name="bench_acceptable">性能尚可</string>
     <string name="bench_throttling">严重降频</string>
     <string name="bench_device_prefix">设备: %s</string>
-    <string name="bench_footer">FPS Meter for Android • rdevz-ph</string>
     <string name="share_benchmark_scorecard">分享跑分卡片</string>
     <string name="bench_share_text">使用 FPS Meter Android 记录的 %1$s 跑分：平均 %2$d FPS，峰值 %3$d FPS，最低 %4$d FPS\nhttps://github.com/rdevz-ph/FPS-Meter-Android</string>
     <string name="bench_card_failed">生成跑分卡片失败: %s</string>
@@ -418,7 +409,6 @@
     <string name="analytics_cpu_temp_label">CPU温度</string>
     <string name="analytics_gpu_temp_label">GPU温度</string>
     <string name="analytics_power_label">平均功耗</string>
-    <string name="analytics_fps_chart">FPS</string>
     <string name="analytics_temp_chart">温度 (°C)</string>
     <string name="analytics_frametime_chart">帧时间 (ms)</string>
     <string name="analytics_export_csv">导出 CSV</string>
@@ -439,7 +429,6 @@
     <string name="total_play_time">累计时长：%s</string>
     <string name="session_count_label">%d 次会话</string>
     <string name="last_played_label">最近运行：%s</string>
-    <string name="smoothness_score_label">&gt;=45FPS</string>
 
     <!-- Quick Setup Wizard -->
     <string name="quick_setup_title">快速设置</string>
