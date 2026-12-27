@@ -11,9 +11,12 @@ import android.net.Uri
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -1863,6 +1866,16 @@ fun ChartSettingsPanel(
     }
 }
 
+private enum class OverlaySettingsTab(
+    val titleRes: Int,
+    val icon: ImageVector
+) {
+    FPS(R.string.overlay_tab_fps, Icons.Default.Speed),
+    METRICS(R.string.overlay_tab_metrics, Icons.Default.Memory),
+    STYLE(R.string.overlay_tab_style, Icons.Default.Palette)
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OverlaySettingsPanel(
     settings: OverlaySettings,
@@ -1870,6 +1883,7 @@ fun OverlaySettingsPanel(
     onChange: (OverlaySettings) -> Unit
 ) {
     var showResetConfirm by remember { mutableStateOf(false) }
+    var selectedTab by remember { mutableStateOf(OverlaySettingsTab.FPS) }
 
     if (showResetConfirm) {
         AlertDialog(
@@ -1894,881 +1908,942 @@ fun OverlaySettingsPanel(
         )
     }
 
-    // Show FPS Toggle
+    // Material 3 Expressive Pill Button Group (FPS | Metrics | Style)
     Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp)
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.show_fps), style = MaterialTheme.typography.labelMedium)
-            Text(
-                stringResource(R.string.show_fps_desc),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        val tabs = OverlaySettingsTab.entries
+        tabs.forEach { tab ->
+            val isSelected = selectedTab == tab
+            ToggleButton(
+                checked = isSelected,
+                onCheckedChange = { selectedTab = tab },
+                modifier = Modifier.weight(1f),
+                shapes = ToggleButtonDefaults.shapes(
+                    shape = CircleShape,
+                    pressedShape = CircleShape,
+                    checkedShape = CircleShape
+                ),
+                colors = ToggleButtonDefaults.tonalToggleButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+            ) {
+                Icon(
+                    imageVector = tab.icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = stringResource(tab.titleRes),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
-        Switch(
-            checked = settings.showFps,
-            onCheckedChange = { onChange(settings.copy(showFps = it)) },
-            modifier = Modifier.scale(0.8f)
-        )
     }
 
-    // FPS Provider Selection Section (auto-hides when Show FPS is disabled)
-    AnimatedVisibility(visible = settings.showFps) {
-        Column {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                stringResource(R.string.fps_measurement_provider),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
+    Spacer(Modifier.height(14.dp))
+
+    AnimatedContent(
+        targetState = selectedTab,
+        transitionSpec = {
+            fadeIn(animationSpec = tween(180)) togetherWith fadeOut(animationSpec = tween(120))
+        },
+        label = "OverlaySettingsTabContent"
+    ) { activeTab ->
+        Column(modifier = Modifier.fillMaxWidth()) {
+            when (activeTab) {
+        OverlaySettingsTab.FPS -> {
+            // Show FPS Toggle
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.show_fps), style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        stringResource(R.string.show_fps_desc),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = settings.showFps,
+                    onCheckedChange = { onChange(settings.copy(showFps = it)) },
+                    modifier = Modifier.scale(0.8f)
+                )
+            }
+
+            // FPS Provider Selection Section (auto-hides when Show FPS is disabled)
+            AnimatedVisibility(visible = settings.showFps) {
+                Column {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        stringResource(R.string.fps_measurement_provider),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        // Choreographer Card
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    onChange(settings.copy(fpsProvider = FpsProvider.CHOREOGRAPHER))
+                                }
+                                .border(
+                                    width = if (settings.fpsProvider == FpsProvider.CHOREOGRAPHER) 2.dp else 1.dp,
+                                    color = if (settings.fpsProvider == FpsProvider.CHOREOGRAPHER)
+                                        MaterialTheme.colorScheme.primary
+                                    else
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    shape = RoundedCornerShape(12.dp)
+                                ),
+                            color = if (settings.fpsProvider == FpsProvider.CHOREOGRAPHER)
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                            else
+                                MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(
+                                        selected = settings.fpsProvider == FpsProvider.CHOREOGRAPHER,
+                                        onClick = { onChange(settings.copy(fpsProvider = FpsProvider.CHOREOGRAPHER)) },
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        stringResource(R.string.provider_choreographer),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    stringResource(R.string.provider_choreographer_desc),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        // SurfaceFlinger Card
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(enabled = shizukuReady) {
+                                    onChange(settings.copy(fpsProvider = FpsProvider.SURFACE_FLINGER))
+                                }
+                                .border(
+                                    width = if (settings.fpsProvider == FpsProvider.SURFACE_FLINGER) 2.dp else 1.dp,
+                                    color = if (settings.fpsProvider == FpsProvider.SURFACE_FLINGER)
+                                        MaterialTheme.colorScheme.primary
+                                    else if (shizukuReady)
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                    else
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
+                                    shape = RoundedCornerShape(12.dp)
+                                ),
+                            color = if (settings.fpsProvider == FpsProvider.SURFACE_FLINGER)
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+                            else if (shizukuReady)
+                                MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
+                            else
+                                MaterialTheme.colorScheme.surfaceColorAtElevation(0.dp).copy(alpha = 0.4f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(
+                                        selected = settings.fpsProvider == FpsProvider.SURFACE_FLINGER,
+                                        onClick = {
+                                            if (shizukuReady) {
+                                                onChange(settings.copy(fpsProvider = FpsProvider.SURFACE_FLINGER))
+                                            }
+                                        },
+                                        enabled = shizukuReady,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        stringResource(R.string.provider_surfaceflinger),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (shizukuReady) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                    )
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    if (shizukuReady) stringResource(R.string.provider_surfaceflinger_real) else stringResource(R.string.common_requires_shizuku),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (shizukuReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
+                                    fontWeight = if (!shizukuReady) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                            }
+                        }
+                    }
+
+                    if (settings.fpsProvider == FpsProvider.SURFACE_FLINGER) {
+                        Spacer(Modifier.height(10.dp))
+                        val isTimeStats = settings.surfaceFlingerMethod == SurfaceFlingerMethod.TIMESTATS
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    if (isTimeStats) stringResource(R.string.sf_method_timestats_label)
+                                    else stringResource(R.string.sf_method_latency_label),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                                Text(
+                                    if (isTimeStats) stringResource(R.string.sf_timestats_enabled_desc)
+                                    else stringResource(R.string.sf_timestats_disabled_desc),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = isTimeStats,
+                                onCheckedChange = { checked ->
+                                    onChange(settings.copy(surfaceFlingerMethod = if (checked) SurfaceFlingerMethod.TIMESTATS else SurfaceFlingerMethod.LATENCY))
+                                },
+                                modifier = Modifier.scale(0.8f)
+                            )
+                        }
+
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(stringResource(R.string.show_api_badge), style = MaterialTheme.typography.labelMedium)
+                                Text(
+                                    stringResource(R.string.show_api_badge_desc),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = settings.showGraphicsApi,
+                                onCheckedChange = { onChange(settings.copy(showGraphicsApi = it)) },
+                                modifier = Modifier.scale(0.8f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+            Spacer(Modifier.height(12.dp))
+
+            // Position presets
+            Text(stringResource(R.string.position_presets), style = MaterialTheme.typography.labelMedium)
             Spacer(Modifier.height(8.dp))
 
+            val presets = listOf(
+                stringResource(R.string.pos_top_left) to (Gravity.TOP or Gravity.START),
+                stringResource(R.string.pos_top_center) to (Gravity.TOP or Gravity.CENTER_HORIZONTAL),
+                stringResource(R.string.pos_top_right) to (Gravity.TOP or Gravity.END),
+                stringResource(R.string.pos_bottom_left) to (Gravity.BOTTOM or Gravity.START),
+                stringResource(R.string.pos_bottom_center) to (Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL),
+                stringResource(R.string.pos_bottom_right) to (Gravity.BOTTOM or Gravity.END)
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                presets.chunked(3).forEach { rowPresets ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        rowPresets.forEach { (label, gravity) ->
+                            OutlinedButton(
+                                onClick = {
+                                    onChange(settings.copy(gravity = gravity, posX = 0, posY = 100))
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = if (settings.gravity == gravity)
+                                        MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                                )
+                            ) {
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        OverlaySettingsTab.METRICS -> {
+            // 3x3 grid of metric toggles
+            val metricToggleRows = listOf(
+                listOf(
+                    Triple(stringResource(R.string.show_ms), settings.showMs, true) to { v: Boolean -> onChange(settings.copy(showMs = v)) },
+                    Triple(stringResource(R.string.battery_temp), settings.showTemp, true) to { v: Boolean -> onChange(settings.copy(showTemp = v)) },
+                    Triple(stringResource(R.string.battery_level), settings.showBatteryLevel, true) to { v: Boolean -> onChange(settings.copy(showBatteryLevel = v)) }
+                ),
+                listOf(
+                    Triple(stringResource(R.string.cpu_temp), settings.showCpuTemp, shizukuReady) to { v: Boolean -> onChange(settings.copy(showCpuTemp = v)) },
+                    Triple(stringResource(R.string.gpu_temp), settings.showGpuTemp, shizukuReady) to { v: Boolean -> onChange(settings.copy(showGpuTemp = v)) },
+                    Triple(stringResource(R.string.npu_temp), settings.showNpuTemp, shizukuReady) to { v: Boolean -> onChange(settings.copy(showNpuTemp = v)) }
+                ),
+                listOf(
+                    Triple(stringResource(R.string.cpu_load), settings.showCpuLoad, shizukuReady) to { v: Boolean -> onChange(settings.copy(showCpuLoad = v)) },
+                    Triple(stringResource(R.string.gpu_load), settings.showGpuLoad, shizukuReady) to { v: Boolean -> onChange(settings.copy(showGpuLoad = v)) },
+                    Triple(stringResource(R.string.soc_temp), settings.showSocTemp, shizukuReady) to { v: Boolean -> onChange(settings.copy(showSocTemp = v)) }
+                )
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                metricToggleRows.forEach { rowItems ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        rowItems.forEach { (meta, onToggle) ->
+                            val (label, checked, enabled) = meta
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = when {
+                                    !enabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f)
+                                    checked -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                    else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+                                },
+                                border = BorderStroke(
+                                    width = if (checked && enabled) 1.dp else 0.5.dp,
+                                    color = when {
+                                        !enabled -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                                        checked -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+                                        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable(enabled = enabled) { onToggle(!checked) }
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        if (checked && enabled) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                            Spacer(Modifier.width(3.dp))
+                                        }
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = if (checked && enabled) FontWeight.SemiBold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            textAlign = TextAlign.Center,
+                                            color = when {
+                                                !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
+                                                checked -> MaterialTheme.colorScheme.onPrimaryContainer
+                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
+                                        )
+                                    }
+                                    if (!enabled) {
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = stringResource(R.string.common_requires_shizuku),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontSize = 9.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            color = MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            // CPU Clock (MHz) toggle
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                ) {
+                    Text(stringResource(R.string.cpu_freq), style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        stringResource(R.string.cpu_freq_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = settings.showCpuFreq,
+                    onCheckedChange = { onChange(settings.copy(showCpuFreq = it)) },
+                    modifier = Modifier.scale(0.8f)
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            // Battery wattage / power toggle
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                ) {
+                    Text(stringResource(R.string.battery_power), style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        stringResource(R.string.battery_power_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = settings.showBatteryPower,
+                    onCheckedChange = { onChange(settings.copy(showBatteryPower = it)) },
+                    modifier = Modifier.scale(0.8f)
+                )
+            }
+
+            AnimatedVisibility(visible = settings.showBatteryPower) {
+                Column {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                        ) {
+                            Text(stringResource(R.string.battery_current), style = MaterialTheme.typography.labelMedium)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                stringResource(R.string.battery_current_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = settings.showBatteryCurrent,
+                            onCheckedChange = { onChange(settings.copy(showBatteryCurrent = it)) },
+                            modifier = Modifier.scale(0.8f)
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            // RAM Overlays Section
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                ) {
+                    Text(stringResource(R.string.ram_overlays), style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        stringResource(R.string.ram_overlays_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = settings.showRam,
+                    onCheckedChange = { onChange(settings.copy(showRam = it)) },
+                    modifier = Modifier.scale(0.8f)
+                )
+            }
+
+            AnimatedVisibility(visible = settings.showRam) {
+                Column(modifier = Modifier.padding(top = 8.dp)) {
+                    // Available RAM & Used RAM toggles in a row
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        // Available RAM toggle
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(stringResource(R.string.available_ram), style = MaterialTheme.typography.labelMedium)
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        stringResource(R.string.available_ram_desc),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = settings.showAvailableRam,
+                                    onCheckedChange = { onChange(settings.copy(showAvailableRam = it)) },
+                                    modifier = Modifier.scale(0.8f)
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.width(16.dp))
+
+                        // Used RAM toggle
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(stringResource(R.string.used_ram), style = MaterialTheme.typography.labelMedium)
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        stringResource(R.string.used_ram_desc),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Switch(
+                                    checked = settings.showUsedRam,
+                                    onCheckedChange = { onChange(settings.copy(showUsedRam = it)) },
+                                    modifier = Modifier.scale(0.8f)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    // Swap (Virtual RAM) toggle
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.show_swap), style = MaterialTheme.typography.labelMedium)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                stringResource(R.string.show_swap_desc),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = settings.showSwap,
+                            onCheckedChange = { onChange(settings.copy(showSwap = it)) },
+                            modifier = Modifier.scale(0.8f)
+                        )
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+
+                    // RAM Value Format (Unit) selection: GB vs MB (Original Raw)
+                    Text(stringResource(R.string.ram_format), style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        stringResource(R.string.ram_format_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        RamUnit.entries.forEach { unit ->
+                            val isSelected = settings.ramUnit == unit
+                            val label = when (unit) {
+                                RamUnit.GB -> stringResource(R.string.ram_unit_gb)
+                                RamUnit.MB -> stringResource(R.string.ram_unit_mb)
+                            }
+                            OutlinedButton(
+                                onClick = { onChange(settings.copy(ramUnit = unit)) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(38.dp),
+                                contentPadding = PaddingValues(horizontal = 8.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = if (isSelected)
+                                        MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                                )
+                            ) {
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        OverlaySettingsTab.STYLE -> {
+            // Overlay Style selection
+            Text(stringResource(R.string.overlay_style), style = MaterialTheme.typography.labelMedium)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                stringResource(R.string.overlay_style_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Choreographer Card
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            onChange(settings.copy(fpsProvider = FpsProvider.CHOREOGRAPHER))
-                        }
-                        .border(
-                            width = if (settings.fpsProvider == FpsProvider.CHOREOGRAPHER) 2.dp else 1.dp,
-                            color = if (settings.fpsProvider == FpsProvider.CHOREOGRAPHER)
-                                MaterialTheme.colorScheme.primary
-                            else
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                            shape = RoundedCornerShape(12.dp)
-                        ),
-                    color = if (settings.fpsProvider == FpsProvider.CHOREOGRAPHER)
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                    else
-                        MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(
-                                selected = settings.fpsProvider == FpsProvider.CHOREOGRAPHER,
-                                onClick = { onChange(settings.copy(fpsProvider = FpsProvider.CHOREOGRAPHER)) },
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                stringResource(R.string.provider_choreographer),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            stringResource(R.string.provider_choreographer_desc),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                OverlayStyle.entries.forEach { style ->
+                    val isSelected = settings.overlayStyle == style
+                    val label = when (style) {
+                        OverlayStyle.DEFAULT -> stringResource(R.string.overlay_style_default)
+                        OverlayStyle.MSI_AFTERBURNER -> stringResource(R.string.overlay_style_afterburner)
                     }
-                }
-
-                // SurfaceFlinger Card
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(enabled = shizukuReady) {
-                            onChange(settings.copy(fpsProvider = FpsProvider.SURFACE_FLINGER))
-                        }
-                        .border(
-                            width = if (settings.fpsProvider == FpsProvider.SURFACE_FLINGER) 2.dp else 1.dp,
-                            color = if (settings.fpsProvider == FpsProvider.SURFACE_FLINGER)
-                                MaterialTheme.colorScheme.primary
-                            else if (shizukuReady)
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                            else
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
-                            shape = RoundedCornerShape(12.dp)
-                        ),
-                    color = if (settings.fpsProvider == FpsProvider.SURFACE_FLINGER)
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                    else if (shizukuReady)
-                        MaterialTheme.colorScheme.surfaceColorAtElevation(1.dp)
-                    else
-                        MaterialTheme.colorScheme.surfaceColorAtElevation(0.dp).copy(alpha = 0.4f),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(
-                                selected = settings.fpsProvider == FpsProvider.SURFACE_FLINGER,
-                                onClick = {
-                                    if (shizukuReady) {
-                                        onChange(settings.copy(fpsProvider = FpsProvider.SURFACE_FLINGER))
-                                    }
-                                },
-                                enabled = shizukuReady,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                stringResource(R.string.provider_surfaceflinger),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (shizukuReady) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                            )
-                        }
-                        Spacer(Modifier.height(4.dp))
+                    OutlinedButton(
+                        onClick = { onChange(settings.copy(overlayStyle = style)) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(40.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (isSelected)
+                                MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                        )
+                    ) {
                         Text(
-                            if (shizukuReady) stringResource(R.string.provider_surfaceflinger_real) else stringResource(R.string.common_requires_shizuku),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (shizukuReady) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
-                            fontWeight = if (!shizukuReady) FontWeight.SemiBold else FontWeight.Normal
+                            label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
 
-            if (settings.fpsProvider == FpsProvider.SURFACE_FLINGER) {
-                Spacer(Modifier.height(10.dp))
-                val isTimeStats = settings.surfaceFlingerMethod == SurfaceFlingerMethod.TIMESTATS
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp)
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            if (isTimeStats) stringResource(R.string.sf_method_timestats_label)
-                            else stringResource(R.string.sf_method_latency_label),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                        Text(
-                            if (isTimeStats) stringResource(R.string.sf_timestats_enabled_desc)
-                            else stringResource(R.string.sf_timestats_disabled_desc),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = isTimeStats,
-                        onCheckedChange = { checked ->
-                            onChange(settings.copy(surfaceFlingerMethod = if (checked) SurfaceFlingerMethod.TIMESTATS else SurfaceFlingerMethod.LATENCY))
-                        },
-                        modifier = Modifier.scale(0.8f)
-                    )
-                }
-
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp)
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.show_api_badge), style = MaterialTheme.typography.labelMedium)
-                        Text(
-                            stringResource(R.string.show_api_badge_desc),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+            AnimatedVisibility(visible = settings.overlayStyle == OverlayStyle.MSI_AFTERBURNER) {
+                Column {
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                        ) {
+                            Text(stringResource(R.string.show_chip_name), style = MaterialTheme.typography.labelMedium)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                stringResource(R.string.show_chip_name_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = settings.showSocName,
+                            onCheckedChange = { onChange(settings.copy(showSocName = it)) },
+                            modifier = Modifier.scale(0.8f)
                         )
                     }
-                    Switch(
-                        checked = settings.showGraphicsApi,
-                        onCheckedChange = { onChange(settings.copy(showGraphicsApi = it)) },
-                        modifier = Modifier.scale(0.8f)
-                    )
                 }
             }
-        }
-    }
 
-    Spacer(Modifier.height(12.dp))
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-    Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
 
-    // Text size
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.text_size), style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(95.dp))
-            Slider(
-                value = settings.textSizeSp,
-                onValueChange = { onChange(settings.copy(textSizeSp = it)) },
-                valueRange = 10f..28f,
-                steps = 5,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                "${settings.textSizeSp.toInt()}sp",
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.width(36.dp),
-                fontFamily = FontFamily.Monospace
-            )
-        }
-
-        // Text Opacity
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.opacity), style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(95.dp))
-            Slider(
-                value = settings.alpha,
-                onValueChange = { onChange(settings.copy(alpha = it)) },
-                valueRange = 0.2f..1.0f,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                "${(settings.alpha * 100).toInt()}%",
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.width(36.dp),
-                fontFamily = FontFamily.Monospace
-            )
-        }
-
-        // Background Opacity
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.bg_opacity), style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(95.dp))
-            Slider(
-                value = settings.backgroundAlpha,
-                onValueChange = { onChange(settings.copy(backgroundAlpha = it)) },
-                valueRange = 0.0f..1.0f,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                "${(settings.backgroundAlpha * 100).toInt()}%",
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.width(36.dp),
-                fontFamily = FontFamily.Monospace
-            )
-        }
-
-        // Color picker row
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.color_label), style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(95.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Auto option first
-                Box(
+            // Single-line overlay toggle
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
                     modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.sweepGradient(
-                                listOf(Color.Red, Color.Yellow, Color.Green, Color.Red)
-                            )
-                        )
-                        .border(
-                            width = if (settings.color == OverlaySettings.AUTO_COLOR) 2.dp else 0.dp,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            shape = CircleShape
-                        )
-                        .clickable { onChange(settings.copy(color = OverlaySettings.AUTO_COLOR)) },
-                    contentAlignment = Alignment.Center
+                        .weight(1f)
+                        .padding(end = 8.dp)
                 ) {
-                    Text("A", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.single_line_overlay), style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        stringResource(R.string.single_line_overlay_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-
-                val colors = listOf(
-                    AColor.GREEN to "Green",
-                    AColor.WHITE to "White",
-                    AColor.YELLOW to "Yellow",
-                    AColor.CYAN to "Cyan",
-                    AColor.rgb(255, 100, 100) to "Red"
+                Switch(
+                    checked = settings.singleLineOverlay,
+                    onCheckedChange = { onChange(settings.copy(singleLineOverlay = it)) },
+                    modifier = Modifier.scale(0.8f)
                 )
-                colors.forEach { (color, label) ->
-                    val composeColor = Color(color)
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            // Text size
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.text_size), style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(95.dp))
+                Slider(
+                    value = settings.textSizeSp,
+                    onValueChange = { onChange(settings.copy(textSizeSp = it)) },
+                    valueRange = 10f..28f,
+                    steps = 5,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    "${settings.textSizeSp.toInt()}sp",
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.width(36.dp),
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+
+            // Text Opacity
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.opacity), style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(95.dp))
+                Slider(
+                    value = settings.alpha,
+                    onValueChange = { onChange(settings.copy(alpha = it)) },
+                    valueRange = 0.2f..1.0f,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    "${(settings.alpha * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.width(36.dp),
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+
+            // Background Opacity
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.bg_opacity), style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(95.dp))
+                Slider(
+                    value = settings.backgroundAlpha,
+                    onValueChange = { onChange(settings.copy(backgroundAlpha = it)) },
+                    valueRange = 0.0f..1.0f,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    "${(settings.backgroundAlpha * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.width(36.dp),
+                    fontFamily = FontFamily.Monospace
+                )
+            }
+
+            // Color picker row
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.color_label), style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(95.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // Auto option first
                     Box(
                         modifier = Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(composeColor)
+                            .background(
+                                Brush.sweepGradient(
+                                    listOf(Color.Red, Color.Yellow, Color.Green, Color.Red)
+                                )
+                            )
                             .border(
-                                width = if (settings.color == color) 2.dp else 0.dp,
+                                width = if (settings.color == OverlaySettings.AUTO_COLOR) 2.dp else 0.dp,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 shape = CircleShape
                             )
-                            .clickable { onChange(settings.copy(color = color)) }
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        // 3x3 grid of metric toggles
-        val metricToggleRows = listOf(
-            listOf(
-                Triple(stringResource(R.string.show_ms), settings.showMs, true) to { v: Boolean -> onChange(settings.copy(showMs = v)) },
-                Triple(stringResource(R.string.battery_temp), settings.showTemp, true) to { v: Boolean -> onChange(settings.copy(showTemp = v)) },
-                Triple(stringResource(R.string.battery_level), settings.showBatteryLevel, true) to { v: Boolean -> onChange(settings.copy(showBatteryLevel = v)) }
-            ),
-            listOf(
-                Triple(stringResource(R.string.cpu_temp), settings.showCpuTemp, shizukuReady) to { v: Boolean -> onChange(settings.copy(showCpuTemp = v)) },
-                Triple(stringResource(R.string.gpu_temp), settings.showGpuTemp, shizukuReady) to { v: Boolean -> onChange(settings.copy(showGpuTemp = v)) },
-                Triple(stringResource(R.string.npu_temp), settings.showNpuTemp, shizukuReady) to { v: Boolean -> onChange(settings.copy(showNpuTemp = v)) }
-            ),
-            listOf(
-                Triple(stringResource(R.string.cpu_load), settings.showCpuLoad, shizukuReady) to { v: Boolean -> onChange(settings.copy(showCpuLoad = v)) },
-                Triple(stringResource(R.string.gpu_load), settings.showGpuLoad, shizukuReady) to { v: Boolean -> onChange(settings.copy(showGpuLoad = v)) },
-                Triple(stringResource(R.string.soc_temp), settings.showSocTemp, shizukuReady) to { v: Boolean -> onChange(settings.copy(showSocTemp = v)) }
-            )
-        )
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            metricToggleRows.forEach { rowItems ->
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    rowItems.forEach { (meta, onToggle) ->
-                        val (label, checked, enabled) = meta
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = when {
-                                !enabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f)
-                                checked -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                                else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
-                            },
-                            border = BorderStroke(
-                                width = if (checked && enabled) 1.dp else 0.5.dp,
-                                color = when {
-                                    !enabled -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-                                    checked -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-                                    else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                                }
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable(enabled = enabled) { onToggle(!checked) }
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    if (checked && enabled) {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(13.dp)
-                                        )
-                                        Spacer(Modifier.width(3.dp))
-                                    }
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = if (checked && enabled) FontWeight.SemiBold else FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center,
-                                        color = when {
-                                            !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-                                            checked -> MaterialTheme.colorScheme.onPrimaryContainer
-                                            else -> MaterialTheme.colorScheme.onSurfaceVariant
-                                        }
-                                    )
-                                }
-                                if (!enabled) {
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = stringResource(R.string.common_requires_shizuku),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontSize = 9.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        color = MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        // CPU Clock (MHz) toggle
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 8.dp)
-            ) {
-                Text(stringResource(R.string.cpu_freq), style = MaterialTheme.typography.labelMedium)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    stringResource(R.string.cpu_freq_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Switch(
-                checked = settings.showCpuFreq,
-                onCheckedChange = { onChange(settings.copy(showCpuFreq = it)) },
-                modifier = Modifier.scale(0.8f)
-            )
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        // Battery wattage / power toggle
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 8.dp)
-            ) {
-                Text(stringResource(R.string.battery_power), style = MaterialTheme.typography.labelMedium)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    stringResource(R.string.battery_power_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Switch(
-                checked = settings.showBatteryPower,
-                onCheckedChange = { onChange(settings.copy(showBatteryPower = it)) },
-                modifier = Modifier.scale(0.8f)
-            )
-        }
-
-        AnimatedVisibility(visible = settings.showBatteryPower) {
-            Column {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 8.dp)
+                            .clickable { onChange(settings.copy(color = OverlaySettings.AUTO_COLOR)) },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Text(stringResource(R.string.battery_current), style = MaterialTheme.typography.labelMedium)
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            stringResource(R.string.battery_current_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Text("A", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
-                    Switch(
-                        checked = settings.showBatteryCurrent,
-                        onCheckedChange = { onChange(settings.copy(showBatteryCurrent = it)) },
-                        modifier = Modifier.scale(0.8f)
+
+                    val colors = listOf(
+                        AColor.GREEN to "Green",
+                        AColor.WHITE to "White",
+                        AColor.YELLOW to "Yellow",
+                        AColor.CYAN to "Cyan",
+                        AColor.rgb(255, 100, 100) to "Red"
                     )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        // RAM Overlays Section
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 8.dp)
-            ) {
-                Text(stringResource(R.string.ram_overlays), style = MaterialTheme.typography.labelMedium)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    stringResource(R.string.ram_overlays_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Switch(
-                checked = settings.showRam,
-                onCheckedChange = { onChange(settings.copy(showRam = it)) },
-                modifier = Modifier.scale(0.8f)
-            )
-        }
-
-        AnimatedVisibility(visible = settings.showRam) {
-            Column(modifier = Modifier.padding(top = 8.dp)) {
-                // Available RAM & Used RAM toggles in a row
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    // Available RAM toggle
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(stringResource(R.string.available_ram), style = MaterialTheme.typography.labelMedium)
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    stringResource(R.string.available_ram_desc),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
-                                checked = settings.showAvailableRam,
-                                onCheckedChange = { onChange(settings.copy(showAvailableRam = it)) },
-                                modifier = Modifier.scale(0.8f)
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.width(16.dp))
-
-                    // Used RAM toggle
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(stringResource(R.string.used_ram), style = MaterialTheme.typography.labelMedium)
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    stringResource(R.string.used_ram_desc),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
-                                checked = settings.showUsedRam,
-                                onCheckedChange = { onChange(settings.copy(showUsedRam = it)) },
-                                modifier = Modifier.scale(0.8f)
-                            )
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(8.dp))
-
-                // Swap (Virtual RAM) toggle
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(stringResource(R.string.show_swap), style = MaterialTheme.typography.labelMedium)
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            stringResource(R.string.show_swap_desc),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = settings.showSwap,
-                        onCheckedChange = { onChange(settings.copy(showSwap = it)) },
-                        modifier = Modifier.scale(0.8f)
-                    )
-                }
-
-                Spacer(Modifier.height(8.dp))
-
-                // RAM Value Format (Unit) selection: GB vs MB (Original Raw)
-                Text(stringResource(R.string.ram_format), style = MaterialTheme.typography.labelMedium)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    stringResource(R.string.ram_format_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    RamUnit.entries.forEach { unit ->
-                        val isSelected = settings.ramUnit == unit
-                        val label = when (unit) {
-                            RamUnit.GB -> stringResource(R.string.ram_unit_gb)
-                            RamUnit.MB -> stringResource(R.string.ram_unit_mb)
-                        }
-                        OutlinedButton(
-                            onClick = { onChange(settings.copy(ramUnit = unit)) },
+                    colors.forEach { (color, _) ->
+                        val composeColor = Color(color)
+                        Box(
                             modifier = Modifier
-                                .weight(1f)
-                                .height(38.dp),
-                            contentPadding = PaddingValues(horizontal = 8.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (isSelected)
-                                    MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                            )
-                        ) {
-                            Text(
-                                label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(composeColor)
+                                .border(
+                                    width = if (settings.color == color) 2.dp else 0.dp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    shape = CircleShape
+                                )
+                                .clickable { onChange(settings.copy(color = color)) }
+                        )
                     }
                 }
             }
-        }
 
-        Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
-        // Single-line overlay toggle
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 8.dp)
+            // Metric Labels (global switch + per-metric chips)
+            val allLabelsShown = settings.showFpsLabel &&
+                settings.showMsLabel &&
+                settings.showCpuLabel &&
+                settings.showGpuLabel &&
+                settings.showNpuLabel &&
+                settings.showSocLabel &&
+                settings.showBatLabel &&
+                settings.showRamLabel &&
+                settings.showSwapLabel
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(stringResource(R.string.single_line_overlay), style = MaterialTheme.typography.labelMedium)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    stringResource(R.string.single_line_overlay_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Switch(
-                checked = settings.singleLineOverlay,
-                onCheckedChange = { onChange(settings.copy(singleLineOverlay = it)) },
-                modifier = Modifier.scale(0.8f)
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        // Overlay Style selection
-        Text(stringResource(R.string.overlay_style), style = MaterialTheme.typography.labelMedium)
-        Spacer(Modifier.height(2.dp))
-        Text(
-            stringResource(R.string.overlay_style_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OverlayStyle.entries.forEach { style ->
-                val isSelected = settings.overlayStyle == style
-                val label = when (style) {
-                    OverlayStyle.DEFAULT -> stringResource(R.string.overlay_style_default)
-                    OverlayStyle.MSI_AFTERBURNER -> stringResource(R.string.overlay_style_afterburner)
-                }
-                OutlinedButton(
-                    onClick = { onChange(settings.copy(overlayStyle = style)) },
+                Column(
                     modifier = Modifier
                         .weight(1f)
-                        .height(40.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = if (isSelected)
-                            MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                    )
+                        .padding(end = 8.dp)
                 ) {
+                    Text(stringResource(R.string.metric_labels_title), style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        label,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        stringResource(R.string.metric_labels_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-            }
-        }
-
-        AnimatedVisibility(visible = settings.overlayStyle == OverlayStyle.MSI_AFTERBURNER) {
-            Column {
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 8.dp)
-                    ) {
-                        Text(stringResource(R.string.show_chip_name), style = MaterialTheme.typography.labelMedium)
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            stringResource(R.string.show_chip_name_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = settings.showSocName,
-                        onCheckedChange = { onChange(settings.copy(showSocName = it)) },
-                        modifier = Modifier.scale(0.8f)
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        // Metric Labels (global switch + per-metric chips)
-        val allLabelsShown = settings.showFpsLabel &&
-            settings.showMsLabel &&
-            settings.showCpuLabel &&
-            settings.showGpuLabel &&
-            settings.showNpuLabel &&
-            settings.showSocLabel &&
-            settings.showBatLabel &&
-            settings.showRamLabel &&
-            settings.showSwapLabel
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 8.dp)
-            ) {
-                Text(stringResource(R.string.metric_labels_title), style = MaterialTheme.typography.labelMedium)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    stringResource(R.string.metric_labels_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Switch(
-                checked = allLabelsShown,
-                onCheckedChange = { showAll ->
-                    onChange(
-                        settings.copy(
-                            showFpsLabel = showAll,
-                            showMsLabel = showAll,
-                            showCpuLabel = showAll,
-                            showGpuLabel = showAll,
-                            showNpuLabel = showAll,
-                            showSocLabel = showAll,
-                            showBatLabel = showAll,
-                            showRamLabel = showAll,
-                            showSwapLabel = showAll
-                        )
-                    )
-                },
-                modifier = Modifier.scale(0.8f)
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        val labelOptions = listOf(
-            Triple("FPS", settings.showFpsLabel) { v: Boolean -> settings.copy(showFpsLabel = v) },
-            Triple("MS", settings.showMsLabel) { v: Boolean -> settings.copy(showMsLabel = v) },
-            Triple("CPU", settings.showCpuLabel) { v: Boolean -> settings.copy(showCpuLabel = v) },
-            Triple("GPU", settings.showGpuLabel) { v: Boolean -> settings.copy(showGpuLabel = v) },
-            Triple("NPU", settings.showNpuLabel) { v: Boolean -> settings.copy(showNpuLabel = v) },
-            Triple("SOC", settings.showSocLabel) { v: Boolean -> settings.copy(showSocLabel = v) },
-            Triple("BAT", settings.showBatLabel) { v: Boolean -> settings.copy(showBatLabel = v) },
-            Triple("RAM", settings.showRamLabel) { v: Boolean -> settings.copy(showRamLabel = v) },
-            Triple("SWP", settings.showSwapLabel) { v: Boolean -> settings.copy(showSwapLabel = v) }
-        )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            labelOptions.forEach { (label, checked, updater) ->
-                FilterChip(
-                    selected = checked,
-                    onClick = { onChange(updater(!checked)) },
-                    label = {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold
+                Switch(
+                    checked = allLabelsShown,
+                    onCheckedChange = { showAll ->
+                        onChange(
+                            settings.copy(
+                                showFpsLabel = showAll,
+                                showMsLabel = showAll,
+                                showCpuLabel = showAll,
+                                showGpuLabel = showAll,
+                                showNpuLabel = showAll,
+                                showSocLabel = showAll,
+                                showBatLabel = showAll,
+                                showRamLabel = showAll,
+                                showSwapLabel = showAll
+                            )
                         )
                     },
-                    leadingIcon = if (checked) {
-                        {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                    } else null
+                    modifier = Modifier.scale(0.8f)
                 )
             }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        // Position presets
-        Text(stringResource(R.string.position_presets), style = MaterialTheme.typography.labelMedium)
-        Spacer(Modifier.height(8.dp))
-        
-        val presets = listOf(
-            stringResource(R.string.pos_top_left) to (Gravity.TOP or Gravity.START),
-            stringResource(R.string.pos_top_center) to (Gravity.TOP or Gravity.CENTER_HORIZONTAL),
-            stringResource(R.string.pos_top_right) to (Gravity.TOP or Gravity.END),
-            stringResource(R.string.pos_bottom_left) to (Gravity.BOTTOM or Gravity.START),
-            stringResource(R.string.pos_bottom_center) to (Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL),
-            stringResource(R.string.pos_bottom_right) to (Gravity.BOTTOM or Gravity.END)
-        )
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            presets.chunked(3).forEach { rowPresets ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    rowPresets.forEach { (label, gravity) ->
-                        OutlinedButton(
-                            onClick = {
-                                onChange(settings.copy(gravity = gravity, posX = 0, posY = 100))
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(40.dp),
-                            contentPadding = PaddingValues(horizontal = 4.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = if (settings.gravity == gravity)
-                                    MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                            )
-                        ) {
+            Spacer(Modifier.height(6.dp))
+            val labelOptions = listOf(
+                Triple("FPS", settings.showFpsLabel) { v: Boolean -> settings.copy(showFpsLabel = v) },
+                Triple("MS", settings.showMsLabel) { v: Boolean -> settings.copy(showMsLabel = v) },
+                Triple("CPU", settings.showCpuLabel) { v: Boolean -> settings.copy(showCpuLabel = v) },
+                Triple("GPU", settings.showGpuLabel) { v: Boolean -> settings.copy(showGpuLabel = v) },
+                Triple("NPU", settings.showNpuLabel) { v: Boolean -> settings.copy(showNpuLabel = v) },
+                Triple("SOC", settings.showSocLabel) { v: Boolean -> settings.copy(showSocLabel = v) },
+                Triple("BAT", settings.showBatLabel) { v: Boolean -> settings.copy(showBatLabel = v) },
+                Triple("RAM", settings.showRamLabel) { v: Boolean -> settings.copy(showRamLabel = v) },
+                Triple("SWP", settings.showSwapLabel) { v: Boolean -> settings.copy(showSwapLabel = v) }
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                labelOptions.forEach { (label, checked, updater) ->
+                    FilterChip(
+                        selected = checked,
+                        onClick = { onChange(updater(!checked)) },
+                        label = {
                             Text(
-                                label, 
-                                style = MaterialTheme.typography.labelSmall, 
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold
                             )
-                        }
-                    }
+                        },
+                        leadingIcon = if (checked) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        } else null
+                    )
                 }
             }
         }
+            }
+        }
+    }
 
-        Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(14.dp))
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+    Spacer(Modifier.height(12.dp))
+
+    Column {
 
         val hasApi = settings.showFps && settings.fpsProvider == FpsProvider.SURFACE_FLINGER && settings.showGraphicsApi
         val hasMs = settings.showFps && settings.showMs

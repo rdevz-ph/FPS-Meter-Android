@@ -56,6 +56,9 @@
     <string name="stop_overlay">停止悬浮窗</string>
     <string name="grant_overlay_first">⚠ 请先授予悬浮窗权限</string>
     <string name="overlay_settings">悬浮窗设置</string>
+    <string name="overlay_tab_fps">帧率</string>
+    <string name="overlay_tab_metrics">指标</string>
+    <string name="overlay_tab_style">样式</string>
     <!-- Overlay settings panel -->
     <string name="reset_settings_title">重置设置？</string>
     <string name="reset_settings_msg">确定要将所有帧率悬浮窗设置恢复为默认值吗？此操作无法撤销。</string>

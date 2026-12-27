@@ -65,6 +65,9 @@
     <string name="stop_overlay">STOP OVERLAY</string>
     <string name="grant_overlay_first">⚠ Grant overlay permission first</string>
     <string name="overlay_settings">Overlay Settings</string>
+    <string name="overlay_tab_fps">FPS</string>
+    <string name="overlay_tab_metrics">Metrics</string>
+    <string name="overlay_tab_style">Style</string>
 
     <!-- Overlay settings panel -->
     <string name="reset_settings_title">Reset Settings?</string>
