@@ -68,6 +68,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -93,15 +94,16 @@ fun SystemLogsScreen(
 
     var allLogs by remember { mutableStateOf<List<SystemLogEntry>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
+    var appOnlyFilter by remember { mutableStateOf(true) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedLevels by remember {
         mutableStateOf(setOf(LogLevel.DEBUG, LogLevel.INFO, LogLevel.WARN, LogLevel.ERROR))
     }
 
-    fun loadLogs() {
+    fun loadLogs(appOnly: Boolean = appOnlyFilter) {
         isLoading = true
         coroutineScope.launch(Dispatchers.IO) {
-            val entries = LogcatReader.readAppLogs(maxEntries = 500)
+            val entries = LogcatReader.readAppLogs(maxEntries = 500, appOnly = appOnly)
             withContext(Dispatchers.Main) {
                 allLogs = entries
                 isLoading = false
@@ -157,8 +159,8 @@ fun SystemLogsScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        loadLogs()
+    LaunchedEffect(appOnlyFilter) {
+        loadLogs(appOnlyFilter)
     }
 
     BackHandler(onBack = onBack)
@@ -293,7 +295,10 @@ fun SystemLogsScreen(
                             onClick = {
                                 coroutineScope.launch(Dispatchers.IO) {
                                     LogcatReader.clearAppLogs()
-                                    val entries = LogcatReader.readAppLogs(maxEntries = 500)
+                                    val entries = LogcatReader.readAppLogs(
+                                        maxEntries = 500,
+                                        appOnly = appOnlyFilter
+                                    )
                                     withContext(Dispatchers.Main) {
                                         allLogs = entries
                                         Toast.makeText(
@@ -358,6 +363,59 @@ fun SystemLogsScreen(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    // Scope filter chips (App Only vs All Logs)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = appOnlyFilter,
+                            onClick = { appOnlyFilter = true },
+                            label = {
+                                Text(
+                                    text = stringResource(R.string.logs_scope_app_only),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            leadingIcon = if (appOnlyFilter) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            } else null,
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = !appOnlyFilter,
+                            onClick = { appOnlyFilter = false },
+                            label = {
+                                Text(
+                                    text = stringResource(R.string.logs_scope_all),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            leadingIcon = if (!appOnlyFilter) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            } else null,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
 
                     // Level filter chips
                     Row(
@@ -433,9 +491,17 @@ fun SystemLogsScreen(
                                 modifier = Modifier.size(36.dp)
                             )
                             Text(
-                                text = stringResource(R.string.logs_empty),
+                                text = stringResource(
+                                    if (appOnlyFilter && searchQuery.isBlank()) {
+                                        R.string.logs_empty_app_only
+                                    } else {
+                                        R.string.logs_empty
+                                    }
+                                ),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 24.dp)
                             )
                         }
                     }

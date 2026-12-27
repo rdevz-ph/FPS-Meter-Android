@@ -34,21 +34,52 @@ data class SystemLogEntry(
 )
 
 object LogcatReader {
+    /**
+     * Exact log tags emitted by classes under com.rdevzph.fpsmeter.
+     */
+    val APP_LOG_TAGS: Set<String> = setOf(
+        "BootReceiver",
+        "CpuGpuLoadMonitor",
+        "CrashHandler",
+        "FpsOverlayService",
+        "ShellHelper",
+        "ShizukuHelper",
+        "SocThermalMonitor",
+        "SurfaceFlingerMonitor"
+    )
+
     private val THREADTIME_REGEX = Regex(
         """^\d{2}-\d{2}\s+(\d{2}:\d{2}:\d{2}\.\d{3})\s+\d+\s+\d+\s+([VDIWEFA])\s+([^:]+?)\s*:\s*(.*)$"""
     )
 
+    fun isAppLog(entry: SystemLogEntry): Boolean = entry.tag in APP_LOG_TAGS
+
     /**
      * Reads this app's own process logs directly from Android's in-memory logd ring buffer.
      * Requires zero permissions and writes nothing to app storage.
+     * When [appOnly] is true, filters at logcat level to only tags emitted by com.rdevzph.fpsmeter
+     * so framework/OEM noise cannot crowd out app logs.
      * Returns entries newest-first for display.
      */
-    fun readAppLogs(maxEntries: Int = 500): List<SystemLogEntry> {
+    fun readAppLogs(maxEntries: Int = 500, appOnly: Boolean = true): List<SystemLogEntry> {
         val pid = Process.myPid().toString()
-        val output = runLogcatCommand(
-            listOf("logcat", "-d", "-v", "threadtime", "--pid=$pid", "-t", maxEntries.toString())
-        )
-        return parseThreadtimeOutput(output).asReversed()
+        val command = buildList {
+            add("logcat")
+            add("-d")
+            add("-v")
+            add("threadtime")
+            add("--pid=$pid")
+            add("-t")
+            add(maxEntries.toString())
+            if (appOnly) {
+                add("-s")
+                APP_LOG_TAGS.forEach { tag -> add("$tag:V") }
+            }
+        }
+        val output = runLogcatCommand(command)
+        val parsed = parseThreadtimeOutput(output)
+        val filtered = if (appOnly) parsed.filter(::isAppLog) else parsed
+        return filtered.asReversed()
     }
 
     /**

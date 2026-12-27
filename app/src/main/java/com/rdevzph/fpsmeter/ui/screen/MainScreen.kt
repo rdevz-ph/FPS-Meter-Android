@@ -2319,7 +2319,8 @@ fun OverlaySettingsPanel(
             }
             Switch(
                 checked = settings.showCpuFreq,
-                onCheckedChange = { onChange(settings.copy(showCpuFreq = it)) }
+                onCheckedChange = { onChange(settings.copy(showCpuFreq = it)) },
+                modifier = Modifier.scale(0.8f)
             )
         }
 

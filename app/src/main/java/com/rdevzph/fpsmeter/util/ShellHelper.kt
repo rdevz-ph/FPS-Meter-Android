@@ -402,7 +402,7 @@ object ShellHelper {
         closePersistentShellLocked()
         return try {
             val spawnId = shellSpawnCounter.incrementAndGet()
-            Log.d(TAG, "Starting persistent Shizuku shell (#$spawnId)")
+            Log.i(TAG, "Starting persistent Shizuku shell (#$spawnId)")
             val process = rikka.shizuku.Shizuku.newProcess(arrayOf("sh"), null, null)
             val writer = BufferedWriter(OutputStreamWriter(process.outputStream))
             val reader = BufferedReader(InputStreamReader(process.inputStream))

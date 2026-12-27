@@ -23,12 +23,12 @@ class ShizukuHelper {
     val shizukuPermissionGranted: StateFlow<Boolean> = _shizukuPermissionGranted
 
     private val onBinderReceivedListener = Shizuku.OnBinderReceivedListener {
-        Log.d(TAG, "Shizuku binder received")
+        Log.i(TAG, "Shizuku binder received")
         checkStatus()
     }
 
     private val onBinderDeadListener = Shizuku.OnBinderDeadListener {
-        Log.d(TAG, "Shizuku binder dead")
+        Log.i(TAG, "Shizuku binder dead")
         _shizukuAvailable.value = false
         _shizukuPermissionGranted.value = false
     }
@@ -36,7 +36,7 @@ class ShizukuHelper {
     private val onPermissionResultListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
         if (requestCode == REQUEST_CODE) {
             val granted = grantResult == PackageManager.PERMISSION_GRANTED
-            Log.d(TAG, "Shizuku permission result: $granted")
+            Log.i(TAG, "Shizuku permission result: $granted")
             _shizukuPermissionGranted.value = granted
         }
     }
@@ -63,7 +63,7 @@ class ShizukuHelper {
         // Also check if the package is installed as a fallback
         if (!_shizukuAvailable.value) {
             val isInstalled = isShizukuInstalled(pm)
-            Log.d(TAG, "Shizuku package installed: $isInstalled (but binder not running)")
+            Log.i(TAG, "Shizuku package installed: $isInstalled (but binder not running)")
         }
     }
 
@@ -78,10 +78,10 @@ class ShizukuHelper {
                 false
             }
             _shizukuPermissionGranted.value = granted
-            Log.d(TAG, "Shizuku running, permission: $granted")
+            Log.i(TAG, "Shizuku running, permission: $granted")
         } else {
             _shizukuPermissionGranted.value = false
-            Log.d(TAG, "Shizuku not running")
+            Log.i(TAG, "Shizuku not running")
         }
     }
 
@@ -100,7 +100,7 @@ class ShizukuHelper {
     fun requestPermission() {
         try {
             if (Shizuku.pingBinder()) {
-                Log.d(TAG, "Requesting Shizuku permission...")
+                Log.i(TAG, "Requesting Shizuku permission...")
                 Shizuku.requestPermission(REQUEST_CODE)
             } else {
                 Log.e(TAG, "Binder not available to request permission")

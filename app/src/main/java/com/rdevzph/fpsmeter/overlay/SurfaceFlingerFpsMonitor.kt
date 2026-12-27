@@ -52,7 +52,7 @@ class SurfaceFlingerFpsMonitor(
             lastLayerFrameCount = -1L
             zeroFpsCount = 0
             consecutiveFailures = 0
-            Log.d(TAG, "Switched SurfaceFlinger method to: $method")
+            Log.i(TAG, "Switched SurfaceFlinger method to: $method")
         }
     }
 
@@ -71,7 +71,7 @@ class SurfaceFlingerFpsMonitor(
 
     fun start() {
         stop()
-        Log.d(TAG, "Starting SurfaceFlinger FPS monitor with method: $method")
+        Log.i(TAG, "Starting SurfaceFlinger FPS monitor with method: $method")
         lastSampleTime = System.currentTimeMillis()
         lastPresentTimestamp = 0L
         lastLayerFrameCount = -1L
@@ -154,7 +154,7 @@ class SurfaceFlingerFpsMonitor(
         // Handle package changes and graphics API detection if package is known
         if (foregroundPkg != null) {
             if (foregroundPkg != currentForegroundPackage) {
-                Log.d(TAG, "Foreground package changed: '$currentForegroundPackage' -> '$foregroundPkg'")
+                Log.i(TAG, "Foreground package changed: '$currentForegroundPackage' -> '$foregroundPkg'")
                 currentForegroundPackage = foregroundPkg
                 currentGraphicsApi = detectGraphicsApi(foregroundPkg)
                 currentTargetLayer = null
@@ -174,7 +174,7 @@ class SurfaceFlingerFpsMonitor(
                     apiCheckCounter = 0
                     val detectedApi = detectGraphicsApi(foregroundPkg)
                     if (detectedApi != currentGraphicsApi) {
-                        Log.d(TAG, "Graphics API changed for $foregroundPkg: $currentGraphicsApi -> $detectedApi")
+                        Log.i(TAG, "Graphics API changed for $foregroundPkg: $currentGraphicsApi -> $detectedApi")
                         currentGraphicsApi = detectedApi
                         currentTargetLayer = null
                         lastPresentTimestamp = 0L
@@ -213,11 +213,11 @@ class SurfaceFlingerFpsMonitor(
                 lastPresentTimestamp = 0L
                 lastLayerFrameCount = -1L
                 zeroFpsCount = 0
-                Log.d(TAG, "Resolved target layer for $foregroundPkg: $layer")
+                Log.i(TAG, "Resolved target layer for $foregroundPkg: $layer")
             } else if (!layer.contains("SurfaceView", ignoreCase = true)) {
                 val candidateLayer = resolveLayerForPackage(foregroundPkg)
                 if (candidateLayer != null && candidateLayer != layer && candidateLayer.contains("SurfaceView", ignoreCase = true)) {
-                    Log.d(TAG, "Game upgraded from window layer to SurfaceView: '$layer' -> '$candidateLayer'")
+                    Log.i(TAG, "Game upgraded from window layer to SurfaceView: '$layer' -> '$candidateLayer'")
                     layer = candidateLayer
                     currentTargetLayer = candidateLayer
                     lastPresentTimestamp = 0L
@@ -607,10 +607,10 @@ class SurfaceFlingerFpsMonitor(
                 }
 
                 if (hasVulkanSwapchain) {
-                    Log.d(TAG, "Package $packageName detected as VULKAN via dumpsys gpu (createdVulkanSwapchain=1)")
+                    Log.i(TAG, "Package $packageName detected as VULKAN via dumpsys gpu (createdVulkanSwapchain=1)")
                     return GraphicsApi.VULKAN
                 } else if (hasGlesContext) {
-                    Log.d(TAG, "Package $packageName detected as OPENGL via dumpsys gpu (createdGlesContext=1)")
+                    Log.i(TAG, "Package $packageName detected as OPENGL via dumpsys gpu (createdGlesContext=1)")
                     return GraphicsApi.OPENGL
                 }
             }

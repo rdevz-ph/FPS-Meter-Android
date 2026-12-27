@@ -25,10 +25,10 @@ class BootReceiver : BroadcastReceiver() {
             action == "android.intent.action.QUICKBOOT_POWERON" ||
             action == "com.htc.intent.action.QUICKBOOT_POWERON"
         ) {
-            Log.d(TAG, "Boot event received: $action")
+            Log.i(TAG, "Boot event received: $action")
             val settings = OverlaySettings.load(context)
             if (!settings.startOnBoot) {
-                Log.d(TAG, "Start on boot is disabled in settings")
+                Log.i(TAG, "Start on boot is disabled in settings")
                 return
             }
 
@@ -89,7 +89,7 @@ class BootReceiver : BroadcastReceiver() {
                 } else {
                     context.startService(serviceIntent)
                 }
-                Log.d(TAG, "FpsOverlayService started on boot successfully")
+                Log.i(TAG, "FpsOverlayService started on boot successfully")
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to start FpsOverlayService on boot", e)
             }

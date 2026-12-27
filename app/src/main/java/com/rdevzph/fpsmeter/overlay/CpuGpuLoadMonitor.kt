@@ -196,7 +196,7 @@ class CpuGpuLoadMonitor(
 
     fun start() {
         stop()
-        Log.d(TAG, "Starting CPU/GPU load monitor...")
+        Log.i(TAG, "Starting CPU/GPU load monitor...")
 
         pollJob = coroutineScope.launch {
             while (isActive) {

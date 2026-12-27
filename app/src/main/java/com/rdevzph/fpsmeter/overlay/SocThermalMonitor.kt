@@ -76,7 +76,7 @@ class SocThermalMonitor(
 
     fun start() {
         stop()
-        Log.d(TAG, "Starting SoC thermal monitor...")
+        Log.i(TAG, "Starting SoC thermal monitor...")
 
         pollJob = coroutineScope.launch {
             var consecutiveMisses = 0
