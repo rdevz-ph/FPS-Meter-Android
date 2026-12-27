@@ -8,7 +8,7 @@ import org.json.JSONArray
 /**
  * Lightweight, in-memory FPS session recording manager.
  *
- * - Collects second-by-second FPS, temperature, and power samples in memory.
+ * - Collects second-by-second FPS, temperature, power and CPU/GPU load samples in memory.
  * - Periodic checkpointing every 60 seconds to guard against unexpected app termination.
  * - Computes variance, smoothness, 5% low FPS, peak, average, and temperature statistics.
  * - Auto-finalizes and persists session on app exit, game change, or service stop.
@@ -35,17 +35,46 @@ object FpsRecordingManager {
     private var lastRecordedAppName: String = ""
     private var userStoppedPackage: String? = null
 
+    // --- Slice 1: provenance + frame hitches ---
+    private var sessionStartElapsedNanos: Long = 0L
+    private var metaApi: String = ""
+    private var metaApiAssumed: Boolean = false
+    private var metaGpuSource: String = ""
+    private var framesOver40Total: Int = 0
+    private val currentWorstFrameSamples = mutableListOf<Int>()
+
+    // --- Slice 2: per-core CPU summary and GPU clock ---
+    private val coreAgg = CoreLoadAggregator()
+    private val currentGpuClockSamples = mutableListOf<Int>()
+    private var metaCoreClusters: String = ""
+
     // Time-series samples for graphs and CSV export
     private val currentFpsSamples = mutableListOf<Int>()
     private val currentTempSamples = mutableListOf<Float>()
     private val currentPowerSamples = mutableListOf<Float>()
     private val currentCpuTempSamples = mutableListOf<Float>()
     private val currentGpuTempSamples = mutableListOf<Float>()
+    private val currentCpuLoadSamples = mutableListOf<Int>()
+    private val currentGpuLoadSamples = mutableListOf<Int>()
 
     private fun isSystemTransientPackage(pkg: String): Boolean {
         return pkg == "com.android.systemui" ||
                 pkg == "android" ||
                 pkg.contains("inputmethod", ignoreCase = true)
+    }
+
+    private fun clearSamples() {
+        currentFpsSamples.clear()
+        currentTempSamples.clear()
+        currentPowerSamples.clear()
+        currentCpuTempSamples.clear()
+        currentGpuTempSamples.clear()
+        currentCpuLoadSamples.clear()
+        currentGpuLoadSamples.clear()
+        currentWorstFrameSamples.clear()
+        framesOver40Total = 0
+        coreAgg.reset()
+        currentGpuClockSamples.clear()
     }
 
     @Synchronized
@@ -57,11 +86,21 @@ object FpsRecordingManager {
         temperature: Float = 0f,
         powerWatts: Float = 0f,
         cpuTemp: Float = 0f,
-        gpuTemp: Float = 0f
+        gpuTemp: Float = 0f,
+        cpuLoad: Int = 0,
+        gpuLoad: Int = -1,
+        worstFrameMs: Int = 0,
+        framesOver40: Int = 0,
+        coreLoads: IntArray = IntArray(0),
+        gpuClockMhz: Int = -1
     ) {
         val now = System.currentTimeMillis()
         val settings = OverlaySettings.load(context)
 
+        if (currentPackage == null || currentPackage == context.packageName || isSystemTransientPackage(currentPackage)) {
+            if (activePackage != null) endCurrentSession(context)
+            return
+        }
         // If we are currently recording an active session
         if (activePackage != null) {
             val recordingPkg = activePackage!!
@@ -80,7 +119,7 @@ object FpsRecordingManager {
                     return
                 }
             } else {
-                // Still in active package (or package is null / overlay / system UI): record sample
+                // Only samples from the same foreground application belong here.
                 if (fps > 0) {
                     sampleCount++
                     fpsSum += fps
@@ -99,6 +138,13 @@ object FpsRecordingManager {
                     if (gpuTemp > 0f) {
                         currentGpuTempSamples.add(gpuTemp)
                     }
+                    // Load is always added (0 is a real reading) so it lines up with the FPS list
+                    currentCpuLoadSamples.add(cpuLoad)
+                    currentGpuLoadSamples.add(gpuLoad)
+                    currentWorstFrameSamples.add(worstFrameMs.coerceAtLeast(0))
+                    framesOver40Total += framesOver40.coerceAtLeast(0)
+                    coreAgg.add(coreLoads)
+                    currentGpuClockSamples.add(gpuClockMhz)
                 }
 
                 // Periodic checkpoint save
@@ -129,6 +175,7 @@ object FpsRecordingManager {
             lastRecordedPackage = currentPackage
             lastRecordedAppName = activeAppName
             sessionStartTime = now
+            sessionStartElapsedNanos = android.os.SystemClock.elapsedRealtimeNanos()
             lastPeriodicSaveTime = now
             activeSessionId = java.util.UUID.randomUUID().toString()
             sampleCount = if (fps > 0) 1L else 0L
@@ -136,19 +183,30 @@ object FpsRecordingManager {
             highestFps = if (fps > 0) fps else 0
             lowestFps = if (fps > 0) fps else Int.MAX_VALUE
 
-            currentFpsSamples.clear()
-            currentTempSamples.clear()
-            currentPowerSamples.clear()
-            currentCpuTempSamples.clear()
-            currentGpuTempSamples.clear()
+            clearSamples()
             if (fps > 0) {
                 currentFpsSamples.add(fps)
                 if (temperature > 0f) currentTempSamples.add(temperature)
                 if (powerWatts != 0f) currentPowerSamples.add(powerWatts)
                 if (cpuTemp > 0f) currentCpuTempSamples.add(cpuTemp)
                 if (gpuTemp > 0f) currentGpuTempSamples.add(gpuTemp)
+                currentCpuLoadSamples.add(cpuLoad)
+                currentGpuLoadSamples.add(gpuLoad)
+                currentWorstFrameSamples.add(worstFrameMs.coerceAtLeast(0))
+                framesOver40Total += framesOver40.coerceAtLeast(0)
+                coreAgg.add(coreLoads)
+                currentGpuClockSamples.add(gpuClockMhz)
             }
         }
+    }
+
+    /** Called by the service every sample: what FPS Meter currently believes about the graphics API and GPU source. */
+    @Synchronized
+    fun setSessionMeta(api: String, apiAssumed: Boolean, gpuSource: String, coreClusters: String = "") {
+        metaApi = api
+        metaApiAssumed = apiAssumed
+        metaGpuSource = gpuSource
+        metaCoreClusters = coreClusters
     }
 
     @Synchronized
@@ -185,15 +243,14 @@ object FpsRecordingManager {
         lastRecordedPackage = packageName
         lastRecordedAppName = appName
         sessionStartTime = now
+        sessionStartElapsedNanos = android.os.SystemClock.elapsedRealtimeNanos()
         lastPeriodicSaveTime = now
         activeSessionId = java.util.UUID.randomUUID().toString()
         sampleCount = 0L
         fpsSum = 0L
         highestFps = 0
         lowestFps = Int.MAX_VALUE
-        currentFpsSamples.clear()
-        currentTempSamples.clear()
-        currentPowerSamples.clear()
+        clearSamples()
         return true
     }
 
@@ -227,6 +284,17 @@ object FpsRecordingManager {
         val powerList = currentPowerSamples.toList()
         val cpuList = currentCpuTempSamples.toList()
         val gpuList = currentGpuTempSamples.toList()
+        val cpuLoadList = currentCpuLoadSamples.toList()
+        val gpuLoadList = currentGpuLoadSamples.toList()
+        val worstList = currentWorstFrameSamples.toList()
+        val over40 = framesOver40Total
+        val startNs = sessionStartElapsedNanos
+        val metaApiNow = metaApi
+        val metaAssumedNow = metaApiAssumed
+        val metaSourceNow = metaGpuSource
+        val coreSummaryNow = coreAgg.summary()
+        val clockListNow = currentGpuClockSamples.toList()
+        val clustersNow = metaCoreClusters
 
         // Reset in-memory state
         activePackage = null
@@ -238,11 +306,7 @@ object FpsRecordingManager {
         lowestFps = Int.MAX_VALUE
         activeSessionId = null
         lastPeriodicSaveTime = 0L
-        currentFpsSamples.clear()
-        currentTempSamples.clear()
-        currentPowerSamples.clear()
-        currentCpuTempSamples.clear()
-        currentGpuTempSamples.clear()
+        clearSamples()
 
         // Discard trivial sessions with zero samples or under minimum duration
         if (count == 0L || durationSec < MIN_SESSION_DURATION_SEC) {
@@ -265,7 +329,18 @@ object FpsRecordingManager {
             tempList = tempList,
             powerList = powerList,
             cpuList = cpuList,
-            gpuList = gpuList
+            gpuList = gpuList,
+            cpuLoadList = cpuLoadList,
+            gpuLoadList = gpuLoadList,
+            worstFrameList = worstList,
+            framesOver40 = over40,
+            startElapsedNanos = startNs,
+            graphicsApi = metaApiNow,
+            apiAssumed = metaAssumedNow,
+            gpuSource = metaSourceNow,
+            coreSummary = coreSummaryNow,
+            gpuClockList = clockListNow,
+            coreClusters = clustersNow
         )
 
         saveOrUpdateSession(context, record)
@@ -298,7 +373,18 @@ object FpsRecordingManager {
             tempList = currentTempSamples.toList(),
             powerList = currentPowerSamples.toList(),
             cpuList = currentCpuTempSamples.toList(),
-            gpuList = currentGpuTempSamples.toList()
+            gpuList = currentGpuTempSamples.toList(),
+            cpuLoadList = currentCpuLoadSamples.toList(),
+            gpuLoadList = currentGpuLoadSamples.toList(),
+            worstFrameList = currentWorstFrameSamples.toList(),
+            framesOver40 = framesOver40Total,
+            startElapsedNanos = sessionStartElapsedNanos,
+            graphicsApi = metaApi,
+            apiAssumed = metaApiAssumed,
+            gpuSource = metaGpuSource,
+            coreSummary = coreAgg.summary(),
+            gpuClockList = currentGpuClockSamples.toList(),
+            coreClusters = metaCoreClusters
         )
 
         saveOrUpdateSession(context, record)
@@ -319,7 +405,18 @@ object FpsRecordingManager {
         tempList: List<Float>,
         powerList: List<Float>,
         cpuList: List<Float> = emptyList(),
-        gpuList: List<Float> = emptyList()
+        gpuList: List<Float> = emptyList(),
+        cpuLoadList: List<Int> = emptyList(),
+        gpuLoadList: List<Int> = emptyList(),
+        worstFrameList: List<Int> = emptyList(),
+        framesOver40: Int = 0,
+        startElapsedNanos: Long = 0L,
+        graphicsApi: String = "",
+        apiAssumed: Boolean = false,
+        gpuSource: String = "",
+        coreSummary: CoreSummary? = null,
+        gpuClockList: List<Int> = emptyList(),
+        coreClusters: String = ""
     ): FpsSessionRecord {
         val avgFps = if (count > 0L) (sum / count).toInt() else 0
 
@@ -357,6 +454,10 @@ object FpsRecordingManager {
             String.format(java.util.Locale.US, "%.1f", gpuList.maxOrNull() ?: 0f).toFloatOrNull() ?: 0f
         } else 0f
 
+        val avgCpuLoad = cpuLoadList.filter { it >= 0 }.let { if (it.isNotEmpty()) it.average().toInt() else 0 }
+        val maxCpuLoad = (cpuLoadList.maxOrNull() ?: 0).coerceAtLeast(0)
+        val (avgGpuLoad, maxGpuLoad) = com.rdevzph.fpsmeter.util.GpuMeasurement.summary(gpuLoadList)
+
         return FpsSessionRecord(
             id = id,
             packageName = pkg,
@@ -377,7 +478,27 @@ object FpsRecordingManager {
             fpsSamples = fpsList,
             tempSamples = tempList,
             cpuTempSamples = cpuList,
-            gpuTempSamples = gpuList
+            gpuTempSamples = gpuList,
+            avgCpuLoad = avgCpuLoad,
+            maxCpuLoad = maxCpuLoad,
+            avgGpuLoad = avgGpuLoad,
+            maxGpuLoad = maxGpuLoad,
+            cpuLoadSamples = cpuLoadList,
+            gpuLoadSamples = gpuLoadList,
+            graphicsApi = graphicsApi,
+            apiAssumed = apiAssumed,
+            gpuSource = gpuSource,
+            startElapsedNanos = startElapsedNanos,
+            maxFrameMs = worstFrameList.maxOrNull() ?: 0,
+            framesOver40Ms = framesOver40,
+            worstFrameMsSamples = worstFrameList,
+            coreClusters = if (coreSummary != null) coreClusters else "",
+            coreAvgLoad = coreSummary?.avg ?: emptyList(),
+            corePeakLoad = coreSummary?.peak ?: emptyList(),
+            coreBusyPercent = coreSummary?.busyPercent ?: emptyList(),
+            busiestCoreIndexSamples = coreSummary?.busiestIndex ?: emptyList(),
+            busiestCoreLoadSamples = coreSummary?.busiestLoad ?: emptyList(),
+            gpuClockMhzSamples = gpuClockList
         )
     }
 

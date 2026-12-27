@@ -43,9 +43,7 @@ class SocThermalMonitor(
         private const val TYPE_BATTERY = 2
         private const val TYPE_SKIN = 3
         private const val TYPE_BCL_PERCENTAGE = 8
-        private const val TYPE_NPU = 9
         private const val TYPE_SOC = 10
-        private const val TYPE_SOC_AIDL = 13
     }
 
     private var pollJob: Job? = null
@@ -198,11 +196,11 @@ class SocThermalMonitor(
                 if (isExcludedZone(name)) continue
 
                 // Classify by CPU, GPU, or unified SoC sensors
-                if (type == TYPE_CPU || isCpuCoreSensor(name)) {
+                if (type == TYPE_CPU) {
                     cpuTemps.add(value)
-                } else if (type == TYPE_GPU || isGpuSensor(name)) {
+                } else if (type == TYPE_GPU) {
                     gpuTemps.add(value)
-                } else if (isUnifiedSocSensor(name, type)) {
+                } else if (type == TYPE_SOC) {
                     unifiedSocTemps.add(value)
                 }
             } catch (e: Exception) {
@@ -216,8 +214,7 @@ class SocThermalMonitor(
         val socMax = allSocTemps.maxOrNull()
 
         if (socMax == null && cpuMax == null && gpuMax == null) return null
-        val effectiveCpu = cpuMax ?: if (gpuMax == null) socMax else null
-        return ThermalSnapshot(soc = socMax, cpu = effectiveCpu, gpu = gpuMax)
+        return ThermalSnapshot(soc = socMax, cpu = cpuMax, gpu = gpuMax)
     }
 
     internal fun parseThermalServiceOutput(output: String): Float? {
@@ -256,8 +253,7 @@ class SocThermalMonitor(
         val socMax = allSocTemps.maxOrNull() ?: otherValidTemps.maxOrNull()
 
         if (socMax == null && cpuMax == null && gpuMax == null) return null
-        val effectiveCpu = cpuMax ?: if (gpuMax == null) socMax else null
-        return ThermalSnapshot(soc = socMax, cpu = effectiveCpu, gpu = gpuMax)
+        return ThermalSnapshot(soc = socMax, cpu = cpuMax, gpu = gpuMax)
     }
 
     internal fun parseSysfsThermalOutput(output: String): Float? {
@@ -310,7 +306,7 @@ class SocThermalMonitor(
     }
 
     internal fun isUnifiedSocSensor(name: String, type: Int): Boolean {
-        if (type == TYPE_SOC || type == TYPE_SOC_AIDL) return true
+        if (type == TYPE_SOC) return true
         return name == "ap" || name.contains("soc_thermal") || name.contains("soc-thermal") || name.contains("soc_max") ||
                 name.contains("ap-thermal") || name.contains("ap_thermal") ||
                 name.contains("mtktsap") || name.contains("cpuss-") || name.contains("tsens_tz_sensor")
@@ -330,7 +326,7 @@ class SocThermalMonitor(
     internal fun normalizeSysfsTemp(raw: Float, type: String = ""): Float? {
         return when {
             raw > 10000f -> raw / 1000f      // Millidegrees (e.g. 29200 -> 29.2°C)
-            raw > 1000f -> raw / 10f         // Deci-degrees (e.g. 420 -> 42.0°C)
+            raw > 115f -> null // Ambiguous scale without a qualified adapter.
             raw in 20f..115f -> {
                 // Direct Celsius only valid for explicit thermal/CPU/temp sensors, not raw percentages
                 if (type.contains("cpu") || type.contains("thermal") || type.contains("temp") ||

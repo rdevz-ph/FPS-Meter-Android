@@ -43,13 +43,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+
+
+
         createNotificationChannel()
 
         viewModel = ViewModelProvider(
             this,
             FpsViewModel.Factory(packageManager, this)
         ).get(FpsViewModel::class.java)
-
         // Request POST_NOTIFICATIONS on Android 13+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -110,7 +112,7 @@ class MainActivity : ComponentActivity() {
 
     private fun startOverlayService() {
         val intent = Intent(this, FpsOverlayService::class.java)
-        startForegroundService(intent)
+        FpsOverlayService.requestStart(this, intent)
     }
 
     private fun stopOverlayService() {
@@ -122,5 +124,9 @@ class MainActivity : ComponentActivity() {
         viewModel.refreshStatus()
         viewModel.checkOverlayPermission(this)
         viewModel.checkAccessibilityService(this)
+
     }
 }
+
+
+

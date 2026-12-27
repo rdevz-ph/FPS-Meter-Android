@@ -1,140 +1,97 @@
-# Contributing to FPS Meter
+# Contributing to FPS Meter / PerfettoLab
 
-Thank you for your interest in contributing to FPS Meter. Contributions from the community help make this project better for everyone.
+This guide concerns the independent experimental PerfettoLab contribution. The original FPS Meter maintainer controls the official repository, issue process, branding and release decisions. This handoff does not establish a new maintained fork or support organization. The original contributor has suspended active development and makes no promise to respond to issues, implement features or maintain the code.
 
-You can contribute in several ways:
-- Reporting bugs and issues
-- Suggesting new features or improvements
-- Translating the app into new languages
-- Improving documentation
-- Submitting code changes and bug fixes
+For the original developer's unchanged project policies, see the [official upstream contributing guide](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/CONTRIBUTING.md). For this proposal, the important addition is an engineering and research handoff process appropriate to a project that records system traces and makes scoped performance observations.
 
----
+## 1. Select a meaningful contribution
 
-## Reporting Bugs
+The best first step is to choose an outcome, not attempt to complete the entire roadmap. Examples:
 
-Before submitting a bug report:
-1. Check the [existing issues](https://github.com/rdevz-ph/FPS-Meter-Android/issues) to see if the problem was already reported.
-2. Verify you are using the latest release of FPS Meter.
+| Contribution | Appropriate scope |
+|---|---|
+| Improve existing monitoring | Demonstrate the precise metric, units, actual source and sample semantics; check current upstream already has or needs it. |
+| Qualify capability discovery | Add a reusable actual-interface, permission or hardware/driver test. Preserve bounded stable profiles and fresh dynamic checks. |
+| Reconstruct native diagnostics | Reproduce pinned integrations, ABI and runtime loading; document dependency notices and source-only vs integrated artifact boundaries. |
+| Extend analytical SQL | Select a specific measurable projection, define target/window/units/null and health semantics; compare with an independent calculation. |
+| Qualify a recorder strategy | Address a stated ownership, lifecycle, resource or recovery evidence gap. Do not enable a path simply because it records bytes. |
+| Improve diagnostic reports | Use known typed data/fixtures, preserve input identity, partial/unavailable behavior and evidence provenance. |
+| Documentation/translations | Explain implementation and observed scope; use existing resource keys and upstream terminology; never imply unfinished functionality is already supported. |
 
-### Recommended Step: Device Diagnostics (Version 2.7+)
+Read [Project status](PROJECT_STATUS.md), [Architecture](ARCHITECTURE.md), [Roadmap](ROADMAP.md) and [Research index](RESEARCH_INDEX.md), especially if unfamiliar with the previous work. Review the [upstream integration guide](UPSTREAM_INTEGRATION.md) before porting a monitoring or UI feature.
 
-To help investigate the issue, please include your device diagnostics:
-1. Open the app and grant it Shizuku permission.
-2. Go to **Settings > Device Diagnostics**.
-3. Tap **Report on GitHub** or **Copy All**, then paste the results into your GitHub issue.
+## 2. Build safely and establish the baseline
 
-> [!WARNING]
-> Please always include a description of the problem you are experiencing. Issues submitted with only a device diagnostic report and no problem context will be automatically closed by our bot so we can prioritize active issues. If your issue was closed by mistake, you can add your problem details and re-open it.
+Use the pinned build inputs in [BUILDING.md](BUILDING.md) (the proposal's verified Gradle daemon used Java 21). Follow the existing [native build guide](NATIVE_BUILD.md) for Recorder and Trace Processor. Compile and run the relevant host tests according to [TESTING.md]. A source-review APK omits both project JNI binaries; do not treat it as a functioning integrated diagnostics artifact.
 
-#### Dump Thermal Zones Text File (Version 2.8+)
+When integrating with newer upstream, record the exact upstream revision, contribution revision, toolchain and manifest/native dependencies. Use a separate local branch or review tree. Avoid unrelated refactors and duplicate implementations. Preserve valid old artifacts and compare against a pinned baseline; do not mix SDK, native, permissions, configuration and feature changes in one physical comparison if avoidable.
 
-If you are reporting issues with CPU, GPU, or battery temperature readings:
-1. Open **Settings > Device Diagnostics**.
-2. Find the **Kernel Thermal Zones Dump** section.
-3. Tap **Save .txt** or **Share .txt** to export the `thermal_zones_<model>.txt` file.
-4. Attach this text file to your GitHub issue (or tap **Copy Dump** to paste it).
+## 3. Evidence standards for code and research
 
-> [!NOTE]
-> FPS Meter is designed to work without root access. There are no plans to add root support, so you will still need Shizuku to use the app's features that require it, even if your device is rooted with Magisk or KernelSU.
+Every meaningful technical claim should have a defined scope. The following progression is useful; a later step does not make unrelated earlier claims true:
 
-When creating a new bug report, please include:
-- A clear and descriptive title.
-- Steps to reproduce the problem.
-- Expected behavior versus what actually happened.
-- Device information: device model, Android version, and ROM if applicable.
-- Device diagnostics report from Settings > Device Diagnostics.
-- Dump thermal zones text file (`thermal_zones_<model>.txt`) if reporting temperature or sensor issues (v2.8+).
-- Selected FPS provider (Choreographer or SurfaceFlinger).
-- Logcat output or crash report text if available (FPS Meter includes a built-in crash reporter with a Copy Report button).
+1. **Documented / hypothesized:** upstream protocol or Android documentation establishes what may exist.
+2. **Discovered:** a recognized method, source or route is exposed by the actual runtime.
+3. **Demonstrated:** controlled evidence shows a specific behavior; identify build, input, route and conditions.
+4. **Reproduced:** independent fixture or calculation reproduces results with declared semantics.
+5. **Integrated:** implementation, tests and user-visible output are connected.
+6. **Physically qualified:** actual Android environment demonstrates the specific critical behavior on a named candidate.
+7. **Release decision:** scope, defects, notices, support and delivery criteria are explicitly reconciled.
 
-Thank you for taking the time to report issues and help improve FPS Meter!
+A desktop JVM pass cannot detect all missing Android runtime APIs. An advertised method is not proof of working lifecycle. A valid capture is not necessarily a trace with relevant target evidence. A successful SQL projection is not a complete diagnostic. A report reopening is not proof that exported bytes match. A benchmark across different builds and sessions cannot establish same-build performance parity.
 
----
+For numerical work specify input digest, processor/query revision, target lifetime, exact time bounds and units, ordered vs multiset comparison, NULL handling, truncation and health. Use independent calculations, negative controls and minimal reproducible fixture inputs. For resource work record process boundary, actual route, elapsed time and bounds. Distinguish raw capture capacity, storage, worker RSS and whole-app memory. For physical work read [qualification](docs/perfettolab/QUALIFICATION.md); run only the representative tests necessary for the changed behavior.
 
-## Suggesting Enhancements
+## 4. Architecture invariants that contributions must preserve
 
-If you have an idea for a new feature or improvement:
-1. Open an issue on GitHub with the title describing your proposal.
-2. Explain the use case: why would this feature be useful for users?
-3. Provide details on how the feature should look or work.
+- **Capability selection:** choose by actual valid interface, source meaning and qualified behavior, not manufacturer or Android-version label alone. A cached observation is not authority to start recording.
+- **Metric integrity:** differentiate CPU load/frequency/scheduling; GPU counter scope and units; thermal readings; system vs target memory. A missing, stale, malformed or inaccessible reading must not become a meaningful zero.
+- **Recorder ownership:** verify endpoint, boot/epoch, durable exclusive claim and attempt identity before dispatch. Keep exact-session and legacy B2 evidence separate; independent observer corroboration and connection ownership matter. No automatic retry or strategy switch after uncertain dispatch. Do not weaken safety barriers merely to increase device compatibility.
+- **Resource and lifetime:** fail closed on missing required resource evidence, cap output, guard worker time/memory and maintain cancellation/recovery semantics. Process death and Binder exit are not evidence of release by themselves.
+- **Trace/report custody:** retain exact bytes and digest only after qualified terminal/release and receipt validation. Preserve prior artifact on failure/cancel. Report eligibility, selected input, worker attempt, retained artifact and export each have identity.
+- **Analysis:** use typed evidence with explicit windows, health, attribution and coverage. Never invent a zero or causal diagnosis when evidence is absent.
+- **Original functionality:** keep ordinary overlay, settings, history and providers usable when advanced diagnostics are unavailable. Do not require native processing or expanded privileges for basic monitoring.
 
----
+Treat changes to these boundaries as coherent reviews; tiny commits that independently weaken coupled invariants are not helpful.
 
-## Contributing Translations
+## 5. Issue reports and privacy
 
-Translating FPS Meter into different languages is one of the easiest and most valuable ways to help the project. Non-technical users can also contribute translations easily.
+This experimental proposal has no dedicated guaranteed support queue. Before filing an upstream issue verify that it concerns functionality actually present in upstream; before describing an experimental issue identify the exact candidate and missing capability. Avoid directing an unsupported experimental defect to the official developer as if it were an upstream release bug.
 
-We have a dedicated guide and template for translators:
-- See the [Translation Guide and Template](TRANSLATION_TEMPLATE.md) for step-by-step instructions.
-- If you prefer submitting your translation through an issue without opening a pull request, you can use our [Translation Issue Template](.github/ISSUE_TEMPLATE/translation.md).
+Suggested minimal issue template:
 
-Quick summary of translating:
-1. The English source strings are located at `app/src/main/res/values/strings.xml`.
-2. Translations belong in `app/src/main/res/values-<language_code>/strings.xml` (for example, `values-es` for Spanish or `values-ja` for Japanese).
-3. Keep all string names and format variables (`%s`, `%d`) unchanged.
-4. Keep technical and brand names (`FPS Meter`, `Shizuku`, `SurfaceFlinger`, `Vulkan`, `OpenGL ES`) in their original form.
+```text
+Scope: upstream / experimental contribution / research only
+Feature and expected behavior:
+Observed behavior and step to reproduce:
+Build/revision + relevant runtime/API/ABI (no personal identifiers):
+Capability/route/profile and relevant status:
+Evidence type: host / synthetic / physical (identify exact scope)
+Minimal reviewed output or synthetic reproduction:
+Previous artifact preserved? (if relevant):
+Unresolved safety/coverage/compatibility limitation:
+```
 
----
+For example, a failed live resource inspection before capture is not a recording failure after dispatch. Report the stage and typed refusal, not just “Huawei recording fails.” For incorrect GPU readings, identify the source type, sampling interval, units and accessible route rather than attach an unrelated list of installed apps.
 
-## Development Setup
+**Do not publicly attach raw system traces, full logcat, full device diagnostics, thermal dumps, screenshots with personal content, private paths, signing material, credentials, or third-party application/process inventories.** The upstream issue workflow may suggest diagnostics; review and minimize the contents before any authorized sharing. A target-filtered report does not guarantee the raw input contains only that target. Use self-generated, synthetic or clearly licensed and reviewed fixtures; obtain explicit permission before sharing necessary private evidence. See [privacy](docs/perfettolab/PRIVACY.md).
 
-To build and work on the project locally:
+## 6. Proposed changes and review
 
-### Prerequisites
+For a local or future authorized PR, use the maintainer's preferred process. This handoff does not authorize a push, contact or CI action. Before requesting review:
 
-- Android Studio (recent version) or Android SDK command line tools
-- Java Development Kit (JDK 17 or JDK 21)
-- Android SDK Platform 36 and Build Tools
+- Describe the user or engineering problem and what was already known.
+- Give the small accepted scope, explain design choices and relevant failure cases.
+- Identify changed files/dependencies and applicable upstream differences.
+- Include relevant test commands, results and exact candidate/environment; label skipped/unqualified cases.
+- Explain effects on permissions, resources, privacy, cancellation/recovery, old artifacts and user-visible behavior where relevant.
+- Document limitations, evidence that would change the decision and what is deliberately deferred.
+- Preserve original notices and resolve rights for new code/data and linked dependencies before publication. Verify source history, allowed files and CI release/upload behavior.
 
-### Building the Project
+Tests and documentation should be proportionate to the claim, not a parallel development bureaucracy. Prefer reusing reviewed fixtures and contracts over adding redundant work. A change can be valuable without finishing every roadmap phase. Preserve historical evidence even if a later implementation supersedes it.
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/rdevz-ph/FPS-Meter-Android.git
-   cd FPS-Meter-Android
-   ```
-2. Build the debug APK:
-   ```bash
-   ./gradlew assembleDebug
-   ```
-3. Run Kotlin compilation check:
-   ```bash
-   ./gradlew compileDebugKotlin
-   ```
-4. Run tests:
-   ```bash
-   ./gradlew test
-   ```
+## 7. Translations and upstream style
 
----
+Retain upstream strings, placeholders and terminology (FPS Meter, Shizuku, SurfaceFlinger, Vulkan, OpenGL ES); use the [translation template](TRANSLATION_TEMPLATE.md) for existing app localization. Avoid new claims or changed metric semantics in translated labels. Preserve the upstream developer's visual conventions and keep settings/permissions accessible. Documentation of experimental limitations should remain clearly distinguished from the original upstream policies.
 
-## Code Guidelines
-
-When contributing code:
-- **Small and focused changes:** Prefer the smallest change that solves the issue. Avoid large, unrelated refactoring.
-- **Follow existing patterns:** Follow the project's coding conventions, file organization, and architectural patterns.
-- **UI Design:** Prefer clean, simple, and modern Material 3 styling. Avoid flashy effects, excessive gradients, or low-contrast color combinations.
-- **Icons:** Use proper vector icons from the project's icon dependencies. Never use emojis as UI icons.
-- **Preserve existing behavior:** Make sure existing settings, overlay toggles, and measurement providers continue working properly.
-
----
-
-## Pull Request Process
-
-1. Fork the repository and create a new branch from `main`:
-   ```bash
-   git checkout -b feature/your-feature-name
-   ```
-2. Make your changes and test them thoroughly on an emulator or physical device.
-3. Review your changes before committing:
-   ```bash
-   git diff
-   ```
-4. Commit your changes with a clear and direct message explaining what was changed.
-5. Push to your fork and open a Pull Request against the `main` branch.
-6. In your pull request description, explain:
-   - What problem your change solves.
-   - What was changed and why.
-   - How you tested your change.
-   - Links to any related issues.
+Original project: [FPS Meter for Android](https://github.com/rdevz-ph/FPS-Meter-Android). This guide supplements, not replaces, the original maintainer's authority.

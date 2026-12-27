@@ -18,7 +18,6 @@ class BatteryMonitor(private val context: Context) {
     private var batteryTemp: Float = 0f
     private var batteryLevel: Int = -1
     private var batteryVoltageMv: Int = -1
-    private var batteryStatus: Int = BatteryManager.BATTERY_STATUS_UNKNOWN
     private var isRegistered = false
 
     private val batteryReceiver = object : BroadcastReceiver() {
@@ -79,17 +78,12 @@ class BatteryMonitor(private val context: Context) {
     fun getPowerWatts(): Float {
         val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager ?: return 0f
         var rawCurrent = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
-        if (rawCurrent == Int.MIN_VALUE || rawCurrent == 0) {
+        if (rawCurrent == Int.MIN_VALUE) {
             rawCurrent = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)
         }
         if (rawCurrent == Int.MIN_VALUE) return 0f
 
-        val absRaw = abs(rawCurrent)
-        val currentMa = when {
-            absRaw >= 10_000 -> rawCurrent / 1000.0
-            absRaw in 1..9_999 -> rawCurrent.toDouble()
-            else -> 0.0
-        }
+        val currentMa = com.rdevzph.fpsmeter.util.TelemetryUnits.milliamps(rawCurrent) ?: return 0f
 
         if (batteryVoltageMv <= 0) {
             try {
@@ -99,12 +93,7 @@ class BatteryMonitor(private val context: Context) {
             } catch (_: Exception) {}
         }
 
-        val voltageVolts = when {
-            batteryVoltageMv > 20_000 -> batteryVoltageMv / 1_000_000.0
-            batteryVoltageMv in 100..20_000 -> batteryVoltageMv / 1000.0
-            batteryVoltageMv in 1..20 -> batteryVoltageMv.toDouble()
-            else -> 0.0
-        }
+        val voltageVolts = batteryVoltageMv.coerceAtLeast(0) / 1000.0
 
         return if (voltageVolts > 0.0 && abs(currentMa) > 0.0) {
             ((abs(currentMa) / 1000.0) * voltageVolts).toFloat()
@@ -120,54 +109,15 @@ class BatteryMonitor(private val context: Context) {
     fun getPowerText(singleLine: Boolean, showCurrent: Boolean = true): String? {
         val bm = context.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager ?: return null
         var rawCurrent = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
-        if (rawCurrent == Int.MIN_VALUE || rawCurrent == 0) {
+        if (rawCurrent == Int.MIN_VALUE) {
             rawCurrent = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)
         }
         if (rawCurrent == Int.MIN_VALUE) {
             return null
         }
 
-        // Determine current in milliamperes (mA).
-        // Standard Android reports current in microamperes (uA), e.g. 350000.
-        // Some devices (like many Samsung devices) report directly in mA, e.g. 350.
-        val absRaw = abs(rawCurrent)
-        val currentMa = when {
-            absRaw >= 10_000 -> rawCurrent / 1000.0 // from uA to mA
-            absRaw in 1..9_999 -> rawCurrent.toDouble() // already mA
-            else -> 0.0
-        }
-
-        // Standardize sign: negative = discharging, positive = charging
-        val isCharging = batteryStatus == BatteryManager.BATTERY_STATUS_CHARGING ||
-                batteryStatus == BatteryManager.BATTERY_STATUS_FULL
-        val signedCurrentMa = if (!isCharging && currentMa > 0) {
-            -currentMa
-        } else if (isCharging && currentMa < 0) {
-            -currentMa
-        } else {
-            currentMa
-        }
-
-        // Ensure voltage is known
-        if (batteryVoltageMv <= 0) {
-            try {
-                val sticky = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-                val volt = sticky?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1) ?: -1
-                if (volt > 0) {
-                    batteryVoltageMv = volt
-                }
-            } catch (e: Exception) {
-                // Ignore
-            }
-        }
-
-        // Convert voltage to Volts
-        val voltageVolts = when {
-            batteryVoltageMv > 20_000 -> batteryVoltageMv / 1_000_000.0 // reported in uV
-            batteryVoltageMv in 100..20_000 -> batteryVoltageMv / 1000.0 // reported in mV
-            batteryVoltageMv in 1..20 -> batteryVoltageMv.toDouble() // reported in V
-            else -> 0.0 // unknown
-        }
+        val signedCurrentMa = com.rdevzph.fpsmeter.util.TelemetryUnits.milliamps(rawCurrent) ?: return null
+        val voltageVolts = batteryVoltageMv.coerceAtLeast(0) / 1000.0
 
         // Calculate power in Watts: P = I (Amps) * V (Volts)
         val watts = if (voltageVolts > 0.0 && abs(signedCurrentMa) > 0.0) {
@@ -177,7 +127,7 @@ class BatteryMonitor(private val context: Context) {
         }
 
         val space = if (singleLine) "" else " "
-        val sign = if (signedCurrentMa < 0) "-" else if (signedCurrentMa > 0 && isCharging) "+" else ""
+        val sign = if (signedCurrentMa < 0) "-" else if (signedCurrentMa > 0) "+" else ""
         val maInt = abs(signedCurrentMa).roundToInt()
         val maFormatted = if (sign.isNotEmpty()) "$sign$maInt${space}mA" else "$maInt${space}mA"
 
@@ -215,7 +165,6 @@ class BatteryMonitor(private val context: Context) {
             batteryVoltageMv = volt
         }
 
-        batteryStatus = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
     }
 }
 

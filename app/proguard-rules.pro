@@ -44,3 +44,8 @@
 
 # Compose
 -dontwarn androidx.compose.**
+# JNI symbols are resolved by this exact class and method identity.
+-keep class org.perfettolab.foundation.NativeProcessor { *; }
+
+# UserService reflection and native ConsumerPort callbacks
+-keep class org.perfettolab.acquisitionresearch.** { *; }

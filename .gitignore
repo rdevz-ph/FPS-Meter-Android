@@ -19,3 +19,28 @@ local.properties
 
 # Built APKs
 *.apk
+
+# Local dependencies, credentials, traces and build output
+.gradle/
+.kotlin/
+.cxx/
+.idea/
+**/build/
+local.properties
+.env
+.env.*
+*.keystore
+*.jks
+*.pem
+*.key
+*.p12
+*.apk
+*.aar
+*.so
+*.pftrace
+*.trace
+*.hprof
+*.log
+*.zip
+*.tar
+*.csv

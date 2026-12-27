@@ -1,0 +1,5 @@
+shared_library("perfettolab_tp") {
+  sources = [ "perfetto_jni.cc" ]
+  include_dirs = [ "//include" ]
+  deps = [ "//src/trace_processor:lib", "//gn:default_deps" ]
+}

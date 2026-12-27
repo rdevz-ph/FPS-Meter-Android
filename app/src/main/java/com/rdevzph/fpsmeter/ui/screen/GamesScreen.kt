@@ -577,14 +577,21 @@ fun GamesScreen(
 
                         Spacer(Modifier.width(4.dp))
 
+                        val missingLauncher = stringResource(R.string.no_launcher_activity, app.appName)
                         // Launch game button
                         IconButton(
                             onClick = {
                                 val launchIntent = context.packageManager.getLaunchIntentForPackage(app.packageName)
                                 if (launchIntent != null) {
-                                    context.startActivity(launchIntent)
+                                    try {
+                                        context.startActivity(launchIntent)
+                                    } catch (_: android.content.ActivityNotFoundException) {
+                                        Toast.makeText(context, missingLauncher, Toast.LENGTH_SHORT).show()
+                                    } catch (_: SecurityException) {
+                                        Toast.makeText(context, missingLauncher, Toast.LENGTH_SHORT).show()
+                                    }
                                 } else {
-                                    Toast.makeText(context, context.getString(R.string.no_launcher_activity, app.appName), Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, missingLauncher, Toast.LENGTH_SHORT).show()
                                 }
                             },
                             modifier = Modifier.size(38.dp)

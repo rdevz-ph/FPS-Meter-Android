@@ -9,7 +9,6 @@ import android.provider.Settings
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.widget.Toast
-import androidx.core.content.ContextCompat
 import com.rdevzph.fpsmeter.MainActivity
 import com.rdevzph.fpsmeter.R
 import com.rdevzph.fpsmeter.util.LocaleHelper
@@ -39,6 +38,13 @@ class FpsTileService : TileService() {
         updateTileState()
     }
 
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
+    @Suppress("DEPRECATION")
+    private fun collapseLegacy(intent: Intent) {
+        check(Build.VERSION.SDK_INT < 34)
+        startActivityAndCollapse(intent)
+    }
+
     override fun onClick() {
         super.onClick()
 
@@ -47,7 +53,14 @@ class FpsTileService : TileService() {
             val appIntent = Intent(this, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            startActivityAndCollapse(appIntent)
+            if (Build.VERSION.SDK_INT >= 34) {
+                startActivityAndCollapse(android.app.PendingIntent.getActivity(
+                    this, 0, appIntent, android.app.PendingIntent.FLAG_IMMUTABLE
+                ))
+            } else {
+                // The PendingIntent overload does not exist below API 34.
+                collapseLegacy(appIntent)
+            }
             return
         }
 
@@ -60,7 +73,10 @@ class FpsTileService : TileService() {
         } else {
             // Start the overlay service
             val startIntent = Intent(this, FpsOverlayService::class.java)
-            ContextCompat.startForegroundService(this, startIntent)
+            if (!FpsOverlayService.requestStart(this, startIntent)) {
+                updateTileState()
+                return
+            }
         }
 
         // Post update with slight delay to ensure service state settles

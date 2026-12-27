@@ -5,11 +5,17 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
+        <exclude domain="sharedpref" path="processing_gate.xml" />
+        <exclude domain="sharedpref" path="processing_profile.xml" />
         <!-- TODO: Use <include> and <exclude> to control what is backed up.
         <include .../>
         <exclude .../>
         -->
     </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="processing_gate.xml" />
+        <exclude domain="sharedpref" path="processing_profile.xml" />
+    </device-transfer>
     <!--
     <device-transfer>
         <include .../>

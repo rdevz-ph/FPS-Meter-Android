@@ -22,7 +22,7 @@ class FpsAccessibilityService : AccessibilityService() {
 
     companion object {
         var isServiceRunning = false
-        var currentForegroundPackage: String? = null
+        @Volatile var currentForegroundPackage: String? = null
         var onServiceStateChanged: ((Boolean) -> Unit)? = null
     }
 
@@ -94,7 +94,7 @@ class FpsAccessibilityService : AccessibilityService() {
         "com.google.android.gsf"
     )
 
-    private var lastTargetAppTime = 0L
+
 
     private fun isLauncherPackage(pkg: String): Boolean {
         if (pkg.contains("launcher", ignoreCase = true) ||
@@ -143,21 +143,8 @@ class FpsAccessibilityService : AccessibilityService() {
     private fun getActiveApplicationPackage(): String? {
         return try {
             val appWindows = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
-            val nonIgnoredWindows = appWindows.filterNot { window ->
-                val title = window.title?.toString()
-                if (title != null && title.contains("/")) {
-                    val pkg = title.substringBefore("/").trim()
-                    isIgnoredPackage(pkg)
-                } else {
-                    false
-                }
-            }
-
-            val candidates = if (nonIgnoredWindows.isNotEmpty()) nonIgnoredWindows else appWindows
-            val focusedOrActive = candidates.firstOrNull { it.isFocused }
-                ?: candidates.firstOrNull { it.isActive }
-                ?: candidates.firstOrNull()
-
+            val focusedOrActive = appWindows.firstOrNull { it.isFocused }
+                ?: appWindows.firstOrNull { it.isActive }
             val title = focusedOrActive?.title?.toString()
             if (title != null && title.contains("/")) {
                 val pkg = title.substringBefore("/").trim()
@@ -217,17 +204,17 @@ class FpsAccessibilityService : AccessibilityService() {
                 // Ignore
             }
 
-            val rawPkg = resolveForegroundPackage(event) ?: return
-
-            if (isIgnoredPackage(rawPkg)) return
+            val rawPkg = resolveForegroundPackage(event) ?: run { currentForegroundPackage = null; return }
+            if (isIgnoredPackage(rawPkg) && rawPkg != packageName && rawPkg != "com.android.settings") return
+            currentForegroundPackage = rawPkg.takeUnless { it == packageName || isLauncherPackage(it) }
 
             val settings = OverlaySettings.load(this)
             val isTargetApp = settings.autoStartPackages.contains(rawPkg) || settings.recordingPackages.contains(rawPkg)
             val shouldAutoStart = settings.autoStartEnabled && isTargetApp
 
-            if (isTargetApp) {
+            if (isTargetApp && currentForegroundPackage != null) {
                 isCurrentlyInTargetApp = true
-                lastTargetAppTime = System.currentTimeMillis()
+
                 stopOverlayJob?.cancel()
                 stopOverlayJob = null
                 currentForegroundPackage = rawPkg
@@ -238,23 +225,6 @@ class FpsAccessibilityService : AccessibilityService() {
                     ContextCompat.startForegroundService(this, startIntent)
                 }
             } else {
-                // Non-target app event.
-                // 1. Ignore trailing launcher exit/dismissal animations when returning to a target app.
-                val now = System.currentTimeMillis()
-                val isTrailingLauncherEvent = isLauncherPackage(rawPkg) && (now - lastTargetAppTime < 2000L)
-                if (isTrailingLauncherEvent) {
-                    return
-                }
-
-                // 2. If the user was in a target app, check if the top application window is still the target app.
-                // Overlays, transient dialogs, or unclassified assistant panels must not cancel target app state.
-                val activeAppPkg = getActiveApplicationPackage()
-                val isStillInTargetApp = activeAppPkg != null &&
-                    (settings.autoStartPackages.contains(activeAppPkg) || settings.recordingPackages.contains(activeAppPkg))
-                if (isCurrentlyInTargetApp && isStillInTargetApp) {
-                    return
-                }
-
                 isCurrentlyInTargetApp = false
                 if (FpsOverlayService.isRunning && FpsOverlayService.isAutoStarted) {
                     if (stopOverlayJob == null || stopOverlayJob?.isActive == false) {

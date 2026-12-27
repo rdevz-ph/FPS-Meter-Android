@@ -380,6 +380,20 @@ fun SettingsScreen(
                 )
             }
 
+            Spacer(Modifier.height(8.dp))
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            ) {
+                SettingsActionRow(
+                    icon = Icons.Default.Analytics,
+                    title = "Advanced Diagnostics",
+                    subtitle = "Open saved diagnostic reports",
+                    onClick = { context.startActivity(Intent(context, org.perfettolab.foundation.DiagnosticsActivity::class.java)) }
+                )
+            }
+
             Spacer(Modifier.height(20.dp))
 
             // Section 2: Developer Infos

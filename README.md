@@ -1,111 +1,91 @@
-<div align="center">
+# FPS Meter / PerfettoLab — experimental performance diagnostics contribution
 
-  <img src="./icon/icon.png" width="120" height="120" alt="FPS Meter Icon" />
+**Source handoff • development suspended at VMStat Contract • based on FPS Meter v3.8 • not an official release**
 
-  # FPS Meter
+This repository snapshot is an independent, AI-assisted contribution to [FPS Meter for Android](https://github.com/rdevz-ph/FPS-Meter-Android), created by Romel Brosas. It preserves the original application, attribution and license notice. PerfettoLab is the name used for the research and diagnostic architecture developed alongside the contribution; it is not a separately released product, an endorsement by the original developer, or a commitment to a new maintained fork.
 
-  [![Release Build CI](https://img.shields.io/github/actions/workflow/status/rdevz-ph/FPS-Meter-Android/release.yml?label=Release%20Build%20CI&style=for-the-badge&logo=github&logoColor=white)](https://github.com/rdevz-ph/FPS-Meter-Android/actions/workflows/release.yml)
-  [![Unit Tests](https://img.shields.io/github/actions/workflow/status/rdevz-ph/FPS-Meter-Android/test.yml?label=Unit%20Tests&style=for-the-badge&logo=github&logoColor=white)](https://github.com/rdevz-ph/FPS-Meter-Android/actions/workflows/test.yml)
-  [![API](https://img.shields.io/badge/API-26%2B-10b981?style=for-the-badge)](https://android.com)
-  [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
-  [![License](https://img.shields.io/badge/license-MIT-4f46e5?style=for-the-badge)](./LICENSE)
-  [![Version](https://img.shields.io/badge/version-3.8-f59e0b?style=for-the-badge)](https://github.com/rdevz-ph/FPS-Meter-Android/releases/latest)
-  [![Downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fmy-release-badge-api.netlify.app%2Fapi%2Fbadge%3Fowner%3Drdevz-ph%26repo%3DFPS-Meter-Android%26mode%3Djson&query=%24.downloads&label=downloads&color=2563eb&style=for-the-badge)](https://github.com/rdevz-ph/FPS-Meter-Android/releases)
-  [![Telegram](https://img.shields.io/badge/Telegram-@fpsmeterandroid-24A1DE?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/fpsmeterandroid)
-  [![F-Droid](https://img.shields.io/f-droid/v/com.rdevzph.fpsmeter?style=for-the-badge&logo=f-droid&logoColor=white)](https://f-droid.org/en/packages/com.rdevzph.fpsmeter/)
-  [![Website](https://img.shields.io/badge/Website-Live%20Showcase-00e676?style=for-the-badge&logo=googlechrome&logoColor=white)](https://rdevz-ph.github.io/FPS-Meter-Android/)
-  [![Privacy Policy](https://img.shields.io/badge/Privacy-Offline%20First-00e5ff?style=for-the-badge)](https://rdevz-ph.github.io/FPS-Meter-Android/privacy.html)
+The contributor originally set out to add CPU and GPU usage to a live gaming overlay. The work grew into a substantially broader engineering and research project: **live hardware monitoring, adaptive Android capability discovery, protected Perfetto recording, an integrated local Trace Processor, and structured performance diagnostics**. The ambition was to make system-level evidence available on the phone itself, rather than require every user to extract a trace, move it to a computer and interpret raw SQL.
 
-  <p align="center">
-    A high-performance, lightweight FPS monitoring tool for Android. This application provides real-time frame rate overlays inspired by Samsung Perf Z and MSI Afterburner Style (RTSS) telemetry, offering a clean monitoring experience for mobile gaming and performance testing.
-  </p>
+Development was suspended in December 2026. The project is not production-ready as a whole, and no ongoing development, support or maintenance is promised. The intent of this handoff is to preserve useful technical work so the original maintainer or future contributors can selectively study, adopt, adapt or continue it.
 
-</div>
+## What problem does PerfettoLab solve?
 
-> [!TIP]
-> **Advertisement:** Enjoying using my app? I have a new interesting app for you to try and it is also open source: [RedirectGuard](https://github.com/rdevz-ph/RedirectGuard).
+An overlay showing 30 FPS or high CPU/GPU utilization is useful, but cannot by itself explain a stutter. For example, a long presentation interval could coincide with a thread waiting to be scheduled, CPU execution, synchronization, rendering activity or a different system condition. A hardware reading can be system-wide, per-engine or per-UID. An event associated with a buffer is not necessarily a displayed frame. PerfettoLab attempts to collect and interpret *available, attributable evidence*, not infer a universal cause from an average.
 
-## How It Works and Its Features
+The envisioned workflow is:
+- Use FPS Meter as an ordinary performance overlay.
+- Discover which hardware, permissions, system service and trace capabilities the current device actually has.
+- If a managed capture strategy can be qualified, record a bounded Perfetto system trace; independently allow a compatible saved trace to be analyzed.
+- Process that trace with a local isolated native worker, fixed SQL, explicit target/time windows, and bounded memory, output and time.
+- Present a structured report distinguishing measured observations, missing or degraded evidence, and questions that still require investigation.
+- Keep trace, analysis, report and export identity linked, and retain the previous valid artifact when a new attempt fails.
 
-> [!NOTE]
-> Here is a high-level overview of how the application operates:
-> - **FPS Measurement Providers**:
->   - **Choreographer (Default)**: Uses Android's `Choreographer` API to receive frame callbacks, measuring elapsed time to calculate real-time frames per second (FPS). Frame time (MS) is derived directly from this rate.
->   - **SurfaceFlinger (Game FPS via Shizuku)**: Connects to Android's compositor via privileged Shizuku shell commands to measure real game frame presentation buffers from active `SurfaceView` buffer queues.
-> - **Automatic Graphics API Detection**: Automatically detects whether the foreground game is rendering with **Vulkan** or **OpenGL ES** (tested on games such as Genshin Impact and Wuthering Waves) using system GPU telemetry (`dumpsys gpu` and `dumpsys gfxinfo`), adapting the measurement method accordingly.
-> - **Hardware & Battery Telemetry**:
->   - **Battery Temperature, Level & Power Output (`BAT`)**: Uses a dynamic `BroadcastReceiver` for `Intent.ACTION_BATTERY_CHANGED` to monitor real-time battery temperature, charge percentage (`BAT xx%`), and live power in watts alongside current in milliamperes (e.g. `BAT 38°C (85%) -2.4W (-600mA)`).
->   - **SoC, CPU & GPU Temps (`SOC`, `CPU`, `GPU`)**: Queries Android's Thermal HAL (`dumpsys thermalservice`) and Linux sysfs thermal zones (`cpu-*-usr`, `gpuss-*-usr`) via Shizuku privileged shell access to monitor accurate live silicon hotspot, individual CPU core, and GPU temperatures during gaming across Qualcomm Snapdragon and MediaTek platforms.
-> - **Customizable Overlay Styles**: Switch between the default compact pill and the multi-row MSI Afterburner Style (RTSS) telemetry layout featuring real-time processor model, clock frequencies, and color-coded hardware sensors.
-> - **Adaptive Dynamic Layout**: Automatically presents a clean single-line pill when 1 to 3 metrics are enabled, and organizes into a structured two-line layout (Line 1: Performance metrics, Line 2: Temperatures) when 4 or more metrics are active.
-> - **Material 3 Navigation & Dedicated Screens**: Modern navigation featuring Overlay settings, Games manager with 1-tap game launching, and dedicated FPS session History with per-app launcher icons.
-> - **Universal Auto-Record & Per-Game Recording**: Choose between universal automated session recording for all active games or per-app configuration, aggregating average, min, and max FPS and duration with zero sample-by-sample disk overhead.
-> - **Floating Assistive Bubble & Quick Menu**: Provides an optional draggable floating on-screen bubble (`FloatingToggleButton`) that expands into a quick HUD menu to start/stop game FPS recording, toggle overlay visibility, and return to the app from inside any active game.
-> - **Start on Boot**: Automatically launch the overlay when your device finishes powering on, configurable under Settings.
-> - **Quick Settings Panel Tile**: Exposes an Android `TileService` (`FpsTileService`) that allows 1-tap toggling of the FPS overlay directly from the notification pull-down shade without opening the main app.
-> - **Auto On/Off Game Detection**: An optional `AccessibilityService` (`FpsAccessibilityService`) monitors foreground window state changes to automatically activate the overlay when designated target games/apps launch and stop when exited. Turning off auto-start automatically stops the service when Shizuku is granted.
-> - **Interaction & Dragging**: Tracks touch gestures using an `OnTouchListener` to support real-time dragging. The updated layout coordinates are saved in `SharedPreferences` on gesture completion to persist the custom location.
-> - **Shizuku Integration**: Provides privileged shell operations to grant overlay permissions without manual settings navigation, and to sample SurfaceFlinger compositor buffers for actual game FPS.
+Only the implemented and qualified portions of that workflow are present today. The [roadmap](ROADMAP.md) explains the intended richer CPU, memory, graphics and correlation diagnostics and how to continue them without starting over.
 
-## Download
+## What changed relative to the original v3.8 base?
 
-<p align="center">
-  <a href="https://github.com/rdevz-ph/FPS-Meter-Android/releases/latest"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/master/get-it-on-github.png" alt="Get it on GitHub" height="65" /></a>
-  &nbsp;&nbsp;
-  <a href="https://f-droid.org/en/packages/com.rdevzph.fpsmeter/"><img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" height="65" /></a>
-  &nbsp;&nbsp;
-  <a href="https://t.me/fpsmeterandroid"><img src="./docs/assets/get-it-on-telegram.png" alt="Get it on Telegram" height="65" /></a>
-  &nbsp;&nbsp;
-  <a href="https://awesome-shizuku.vercel.app/apps/fps-meter-android"><img src="https://awesome-shizuku.vercel.app/get-it-on-shizustore.png" alt="Get it on ShizuStore" height="65" /></a>
-</p>
+| Area | Added / extended by the experimental contribution | Important boundary |
+|---|---|---|
+| CPU monitoring | Interval utilization from counters, per-core observations, frequency policy discovery and selected overlay/session/readouts. | Frequency, utilization, policy and scheduling are distinct; backend state is not a complete per-core timeline UI. |
+| GPU monitoring | Capability-aware source selection, vendor interface observations and typed GPU measurement interpretation. | Device-wide busy, absolute percent and UID work are not interchangeable. Physical calibration across drivers is incomplete. |
+| Device initialization | Bounded discovery, versioned persistent profiles, deterministic source resolution and dynamic route, permission and counter checks. | Cached capability is a hint; live access and resource/ownership admission must be current. Not all observations have dedicated UI. |
+| Managed recording | Native ConsumerPort integration, Shizuku/Binder user service, modern exact-session route and restricted legacy B2 connection-owned trial. | A service method advertisement is not proof of session ownership or release. Unqualified legacy dispatch remains restricted. |
+| Safety and custody | Exclusive durable journal, operation/peer/boot identity, resource admission and guards, cancellation/recovery rules, bounded trace output, receipt/digest checks and protection of previous valid artifacts. | Actual active-recording interruption and sustained final-candidate legacy behavior remain unqualified. |
+| On-device Trace Processor | Native adapter and isolated supervised analysis with fixed SQL, typed extraction, eligible target/trace windows, resource guards and trace-health checks. | Native runtime binaries are omitted from this source proposal. Successful source assembly does not mean integrated diagnostics are runnable. |
+| Diagnostic and report foundations | Selected scheduler, blocking and presentation projections, local persisted reports, partial/unavailable states, artifact selection, reopening/export logic. | A successful report can be partial; comprehensive root-cause diagnostics, memory/graphics correlation and richer report UI are not complete. |
+| Research and verification | Independent reference comparisons, historical platform/Perfetto investigation, host/synthetic tests, selected physical evidence and documented continuations. | Results are scoped to the actual input, build, runtime and tested claim. Private raw traces/rows and local logs are not included. |
 
-> [!NOTE]
-> **Important Notes:**
-> 1. The F-Droid build is signed with F-Droid's official keys instead of mine. If you want to switch to the F-Droid build, you must first uninstall your existing version from GitHub.
-> 2. Updates on F-Droid usually take longer to publish because of their build queue. You do not need to switch if you prefer faster updates directly from GitHub releases.
+Newer upstream releases have independently advanced several monitoring and UI features. The table compares the experimental work to its *pinned v3.8 base*, not to the entire current upstream product. [Upstream Integration](UPSTREAM_INTEGRATION.md) explains how to judge distinct contributions without discarding improvements already made upstream.
 
-Visit the [Official Website & Showcase](https://rdevz-ph.github.io/FPS-Meter-Android/) to explore interactive features, test screenshots, and view full release changelogs. You can also navigate directly to the [Releases](https://github.com/rdevz-ph/FPS-Meter-Android/releases) page to download the latest APK, install via [F-Droid](https://f-droid.org/en/packages/com.rdevzph.fpsmeter/), join the [Telegram Channel](https://t.me/fpsmeterandroid) (@fpsmeterandroid) for instant release APK updates, or install and receive automated updates via [ShizuStore](https://awesome-shizuku.vercel.app/apps/fps-meter-android). For troubleshooting installation issues (Google Play Protect) or Android 13+ permission restrictions, check out the [Troubleshooting and Setup Guide](./tutorials/README.md).
+## How the components fit together
 
-## Screenshots
+```text
+Original monitoring / session UI
+           |
+   Device capability discovery
+     /                    \
+Live metric resolver       Diagnostic admission
+CPU/GPU/thermal/etc.       saved trace OR managed capture
+     |                              |
+    UI                       modern / legacy B2
+                                    |
+                         verified release + retained bytes
+                                    |
+                         bounded local Trace Processor
+                                    |
+                     typed evidence + target + health
+                                    |
+                     saved report / user-directed export
+```
 
-### Application Interface
-| Meter & Telemetry | Games & Auto-Recording | Performance History Logs | Game Performance Analytics | Application Settings |
-|:-----------------:|:----------------------:|:------------------------:|:--------------------------:|:--------------------:|
-| ![Meter & Telemetry](./screenshots/Screenshot_1.jpg) | ![Games & Auto-Recording](./screenshots/Screenshot_2.jpg) | ![Performance History Logs](./screenshots/3.8/3.8_history_screen.jpg) | ![Game Performance Analytics](./screenshots/3.8/3.8_analytics_screen.jpg) | ![Application Settings](./screenshots/Screenshot_4.jpg) |
+The recorder vision is a shared architecture supporting the capabilities it can verify, not a collection of model-specific workarounds. A compatible modern Android device may qualify an exact-session recording; an older service may qualify a connection-owned path under more restrictive safeguards. A device with neither may still monitor or analyze eligible existing traces. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
-> [!TIP]
-> You can customize the interface appearance under App Theme in Settings. Choose between Follow System, Dark, and Light modes, toggle pure black for AMOLED displays, or enable Dynamic Color to adapt UI accents to your device wallpaper.
+## Compatibility and current evidence
 
-### Overlay Styles
-| Overlay Style Setting | MSI Afterburner Style (RTSS) Telemetry Overlay |
-|:---------------------:|:----------------------------------------------:|
-| ![Overlay Style Setting](./screenshots/overlay-styles.png) | ![MSI Afterburner Style (RTSS) Telemetry Overlay](./screenshots/msi-afterburner-style.png) |
+- Original/core app boundary: Android 8 (API 26), with permission-dependent functionality. Advanced diagnostics are intended for compatible Android 10 (API 29)+ ARM64 runtimes with the native components and appropriate access. These are necessary boundaries, not a compatibility promise.
+- Earlier Samsung Galaxy A15 candidates demonstrated short modern recordings and retained diagnostic traces. Huawei Nova Y63 (Android 12, historical Perfetto v15) exposed an older lifecycle contract, resulting in B2 research and selected short retained capture/release evidence; ordinary longer legacy recording and active interruption remain open. Honor and other supplementary device observations informed source/layout variation; they do not qualify the integrated recorder on those devices.
+- Earlier Samsung and Huawei candidates separately reproduced 141 scheduler, 48 presentation and 51 blocking rows against frozen references (240 exact rows per device). They were distinct builds, so this is neither a same-build speed comparison nor proof of all diagnostic families.
+- The preserved source-only engineering snapshot passed 155 JVM tests across 31 suites, assembled a debug APK and replayed its reviewed source set. Private VMStat Contract host and archived-input evidence is stronger in several areas but different in scope; its final live resource route remained unqualified.
+- The native recorder was independently reproduced; the processor adapter was checked against pinned headers, with a separate private integrated APK packaging check. A clean linked Processor reconstruction, actual integrated runtime execution and native redistribution notices are still open.
 
-### In-Game Performance Testing
-| OpenGL ES `[GL]` | Vulkan `[VK]` |
-|:----------------:|:-------------:|
-| ![OpenGL ES Test](./screenshots/game_screenshot_gl.jpg) | ![Vulkan Test](./screenshots/game_screenshot_vk.jpg) |
+For precise implementation status vs evidence, read [PROJECT_STATUS.md](PROJECT_STATUS.md). For test boundaries and remaining device qualification, see [TESTING.md](TESTING.md) and [QUALIFICATION.md](docs/perfettolab/QUALIFICATION.md).
 
-## Requirements
-- Android 8.0+ (API 26)
-- Overlay Permission (SYSTEM_ALERT_WINDOW)
-- Shizuku (optional, required for SurfaceFlinger real game FPS mode)
+## Build and review the contribution
 
-For details on known Android system behaviors and non-root hardware limitations, see [Known Issues and Limitations](KNOWN_ISSUES_AND_LIMITATIONS.md).
+Start with [BUILDING.md](BUILDING.md); use [NATIVE_BUILD.md](NATIVE_BUILD.md) for native reconstruction and scope. The source-only build excludes the two project JNI libraries and should not be offered as a complete advanced diagnostics APK. Do not use official FPS Meter download assets as if they contain this contribution. Official downloads, signing and release history belong to the [original project](https://github.com/rdevz-ph/FPS-Meter-Android/releases).
 
-## Developer
-Built by **Romel** ([@rdevz-ph](https://github.com/rdevz-ph))
-- Portfolio: [https://romel-portfolio.vercel.app/](https://romel-portfolio.vercel.app/)
+This handoff is a documentation and source-review candidate, pending approval of contribution rights, linked notices, privacy and publication/CI boundaries. It does not include raw on-device traces, unreviewed diagnostic dumps, private signed APKs or personal evidence. A system trace may contain non-target observations even when analysis is restricted to one app. See [privacy](docs/perfettolab/PRIVACY.md), [license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md). No new licensing grant or publishing authorization is implied by these documents.
 
-## Privacy Policy
-FPS Meter Android operates completely offline. It does not collect, monitor, or transmit any personal data. You can read the full policy at [Privacy Policy](https://rdevz-ph.github.io/FPS-Meter-Android/privacy.html).
+## Developer reading guide
 
-## Contributing
+| If you want to… | Read first |
+|---|---|
+| Understand what exists and where the project stopped | [Project status](PROJECT_STATUS.md), [contribution release context](RELEASE.md) |
+| Understand how or why it was designed | [Architecture](ARCHITECTURE.md), [research index](RESEARCH_INDEX.md) |
+| Understand its origin and development history | [Contribution changelog](CHANGELOG-PERFETTOLAB.md), [inherited upstream changelog](CHANGELOG.md) |
+| Build and test | [Building](BUILDING.md), [native build](NATIVE_BUILD.md), [testing](TESTING.md) |
+| Extend diagnostics or recording | [Roadmap](ROADMAP.md), [diagnostic foundations](docs/perfettolab/DIAGNOSTIC_FOUNDATIONS.md), [Phase 05B](docs/perfettolab/PHASE05B.md), [qualification](docs/perfettolab/QUALIFICATION.md) |
+| Adapt to current upstream | [Upstream integration](UPSTREAM_INTEGRATION.md) |
+| Report issues, review or contribute | [Contributing](CONTRIBUTING.md), [experimental limitations](docs/perfettolab/EXPERIMENTAL_LIMITATIONS.md), [privacy](docs/perfettolab/PRIVACY.md) |
 
-Contributions are always welcome. Check out our [Contributing Guide](CONTRIBUTING.md) to get started.
-
-If you are interested in translating FPS Meter to your language, take a look at our [Translation Guide and Template](TRANSLATION_TEMPLATE.md).
-
-## License
-
-This project is licensed under the [MIT License](LICENSE).
+**The project does not require the maintainer to adopt the whole vision.** An independently useful improvement to existing FPS Meter monitoring can be considered on its own. An integrated diagnostic engine deserves a separate, coherent review of its native, resource, ownership and provenance boundaries. The roadmap is the record of what could be built, not a promise that it will be built.

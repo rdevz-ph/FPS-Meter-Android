@@ -75,6 +75,14 @@
             android:process=":crash"
             android:theme="@style/Theme.FpsMeter" />
 
+        <activity android:name="org.perfettolab.foundation.DiagnosticsActivity" android:exported="false" />
+        <service android:name="org.perfettolab.foundation.ManagedCaptureService"
+            android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User initiated bounded performance trace during gameplay" />
+        </service>
+        <service android:name="org.perfettolab.foundation.ProcessingWorker" android:process=":diagnostics_worker" android:exported="false" />
+
         <!-- FPS Overlay Foreground Service -->
         <service
             android:name=".overlay.FpsOverlayService"

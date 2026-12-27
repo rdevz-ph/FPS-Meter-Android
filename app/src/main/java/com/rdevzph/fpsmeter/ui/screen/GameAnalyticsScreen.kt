@@ -1,21 +1,15 @@
 package com.rdevzph.fpsmeter.ui.screen
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -24,19 +18,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,17 +29,16 @@ import androidx.core.content.FileProvider
 import com.rdevzph.fpsmeter.R
 import com.rdevzph.fpsmeter.model.FpsSessionRecord
 import com.rdevzph.fpsmeter.util.BenchmarkCardGenerator
+import com.rdevzph.fpsmeter.util.FactualSessionReport
+import com.rdevzph.fpsmeter.util.SessionReportEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GameAnalyticsScreen(
     game: GroupedGameRecord,
@@ -67,21 +51,37 @@ fun GameAnalyticsScreen(
     val dateFormat = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()) }
     val shortDateFormat = remember { SimpleDateFormat("MMM dd, yyyy • h:mm a", Locale.getDefault()) }
 
+    // Pre-resolve strings using stringResource Compose API to avoid querying via LocalContext inside callbacks
+    val csvSavedToast = stringResource(R.string.csv_saved_toast)
+    val csvFailedToastFormat = stringResource(R.string.csv_failed_toast)
+    val shareCsvTitle = stringResource(R.string.share_csv)
+
     // Session filter: null = All sessions combined, or a specific FpsSessionRecord
     var selectedSessionId by remember { mutableStateOf<String?>(null) }
     var showFilterMenu by remember { mutableStateOf(false) }
     var sessionToDelete by remember { mutableStateOf<FpsSessionRecord?>(null) }
     var sessionToShare by remember { mutableStateOf<FpsSessionRecord?>(null) }
+    var chartZoom by remember { mutableStateOf(ChartZoom()) }
+    LaunchedEffect(selectedSessionId) { chartZoom = ChartZoom() }
 
     val activeSession = remember(selectedSessionId, game.sessions) {
         if (selectedSessionId == null) null else game.sessions.firstOrNull { it.id == selectedSessionId }
+    }
+
+    // Single declaration of coreReportSessions at top level of GameAnalyticsScreen
+    val coreReportSessions = remember(selectedSessionId, game.sessions) {
+        if (selectedSessionId == null) {
+            game.sessions
+        } else {
+            game.sessions.filter { it.id == selectedSessionId }
+        }
     }
 
     // Combined or single session statistics
     val analyticsStats = remember(activeSession, game) {
         if (activeSession != null) {
             val samples = activeSession.fpsSamples.ifEmpty {
-                synthesizeSamples(activeSession.durationSeconds, activeSession.avgFps, activeSession.minFps, activeSession.maxFps)
+                synthesizeSamples(activeSession.durationSeconds, activeSession.avgFps)
             }
             val tempSamples = activeSession.tempSamples
             val cpuSamples = activeSession.cpuTempSamples
@@ -114,7 +114,9 @@ fun GameAnalyticsScreen(
                 fpsSamples = samples,
                 tempSamples = tempSamples,
                 cpuTempSamples = cpuSamples,
-                gpuTempSamples = gpuSamples
+                gpuTempSamples = gpuSamples,
+                cpuLoadSamples = activeSession.cpuLoadSamples,
+                gpuLoadSamples = activeSession.gpuLoadSamples
             )
         } else {
             // Aggregate all sessions for this game
@@ -122,17 +124,24 @@ fun GameAnalyticsScreen(
             val allTempSamples = mutableListOf<Float>()
             val allCpuSamples = mutableListOf<Float>()
             val allGpuSamples = mutableListOf<Float>()
+            val allCpuLoadSamples = mutableListOf<Int>()
+            val allGpuLoadSamples = mutableListOf<Int>()
             var totalPowerSum = 0f
             var powerCount = 0
 
             game.sessions.forEach { s ->
                 val samples = s.fpsSamples.ifEmpty {
-                    synthesizeSamples(s.durationSeconds, s.avgFps, s.minFps, s.maxFps)
+                    synthesizeSamples(s.durationSeconds, s.avgFps)
                 }
                 allFpsSamples.addAll(samples)
                 allTempSamples.addAll(s.tempSamples)
                 allCpuSamples.addAll(s.cpuTempSamples)
                 allGpuSamples.addAll(s.gpuTempSamples)
+                val hasLoad = s.fpsSamples.isNotEmpty() &&
+                        s.cpuLoadSamples.size == s.fpsSamples.size &&
+                        s.gpuLoadSamples.size == s.fpsSamples.size
+                allCpuLoadSamples.addAll(if (hasLoad) s.cpuLoadSamples else List(samples.size) { -1 })
+                allGpuLoadSamples.addAll(if (hasLoad) s.gpuLoadSamples else List(samples.size) { -1 })
                 if (s.avgPowerWatts > 0f) {
                     totalPowerSum += s.avgPowerWatts
                     powerCount++
@@ -166,12 +175,14 @@ fun GameAnalyticsScreen(
                 fpsSamples = allFpsSamples,
                 tempSamples = allTempSamples,
                 cpuTempSamples = allCpuSamples,
-                gpuTempSamples = allGpuSamples
+                gpuTempSamples = allGpuSamples,
+                cpuLoadSamples = allCpuLoadSamples,
+                gpuLoadSamples = allGpuLoadSamples
             )
         }
     }
 
-    // CSV Document Export Launcher
+    // CSV Document Export Launcher with explicit "text/csv" MIME type
     val saveCsvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv")
     ) { uri: Uri? ->
@@ -183,11 +194,12 @@ fun GameAnalyticsScreen(
                         os.write(csvContent.toByteArray(Charsets.UTF_8))
                     }
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(R.string.csv_saved_toast), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, csvSavedToast, Toast.LENGTH_SHORT).show()
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(R.string.csv_failed_toast, e.message ?: ""), Toast.LENGTH_SHORT).show()
+                        val msg = String.format(csvFailedToastFormat, e.message ?: "")
+                        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -218,14 +230,15 @@ fun GameAnalyticsScreen(
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 withContext(Dispatchers.Main) {
-                    val chooser = Intent.createChooser(shareIntent, context.getString(R.string.share_csv)).apply {
+                    val chooser = Intent.createChooser(shareIntent, shareCsvTitle).apply {
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
                     context.startActivity(chooser)
                 }
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(context, context.getString(R.string.csv_failed_toast, e.message ?: ""), Toast.LENGTH_SHORT).show()
+                    val msg = String.format(csvFailedToastFormat, e.message ?: "")
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -315,7 +328,7 @@ fun GameAnalyticsScreen(
     Column(
         modifier = modifier.fillMaxSize()
     ) {
-        // Compact Top Toolbar matching Scene reference design
+        // Compact Top Toolbar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -455,30 +468,8 @@ fun GameAnalyticsScreen(
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Card 1: Performance Summary Card
-            item {
-                PerformanceSummaryCard(
-                    stats = analyticsStats,
-                    appName = game.appName,
-                    packageName = game.packageName
-                )
-            }
-
-            // Card 2: FPS & Temperature Timeline Chart
-            item {
-                FpsTemperatureChartCard(
-                    stats = analyticsStats
-                )
-            }
-
-            // Card 3: Frame Time (ms) Chart
-            item {
-                FrameTimeChartCard(
-                    stats = analyticsStats
-                )
-            }
-
-            // Card 4: Recorded Sessions breakdown list
+            item { OutlinedButton(onClick = { context.startActivity(Intent(context, org.perfettolab.foundation.DiagnosticsActivity::class.java).putExtra("target_package", game.packageName)) }) { Text("Advanced Diagnostics") } }
+            // 1. TOP: Recorded Sessions breakdown list
             if (game.sessions.isNotEmpty()) {
                 item {
                     Text(
@@ -506,6 +497,48 @@ fun GameAnalyticsScreen(
                     )
                 }
             }
+
+            // 2. MIDDLE: Performance Summary & Charts
+            item {
+                PerformanceSummaryCard(
+                    stats = analyticsStats,
+                    appName = game.appName,
+                    packageName = game.packageName
+                )
+            }
+
+            item {
+                FpsTemperatureZoomCard(
+                    zoom = chartZoom,
+                    onZoomChange = { chartZoom = it },
+                    stats = analyticsStats
+                )
+            }
+
+            item {
+                FrameTimeZoomCard(
+                    zoom = chartZoom,
+                    onZoomChange = { chartZoom = it },
+                    stats = analyticsStats
+                )
+            }
+
+            item { CpuLoadCard(stats = analyticsStats, zoom = chartZoom, onZoomChange = { chartZoom = it }) }
+            item { GpuLoadCard(stats = analyticsStats, zoom = chartZoom, onZoomChange = { chartZoom = it }) }
+            item { CombinedPerformanceCard(stats = analyticsStats, zoom = chartZoom, onZoomChange = { chartZoom = it }) }
+
+            // 3. Per-Core CPU Report Card (Claude's CoreReportCard architecture)
+            item {
+                CoreReportCard(sessions = coreReportSessions)
+            }
+
+            // 4. BOTTOM: Factual Telemetry Report Card (SessionReportEngine)
+            item {
+                val factualReport = remember(analyticsStats, game.appName, coreReportSessions) {
+                    SessionReportEngine.generateFactualReport(analyticsStats, game.appName, coreReportSessions)
+                }
+                FactualSummaryCard(report = factualReport)
+            }
         }
     }
 }
@@ -522,13 +555,52 @@ data class AnalyticsData(
     val maxTemp: Float,
     val maxCpuTemp: Float = 0f,
     val maxGpuTemp: Float = 0f,
-    val avgPower: Float,
-    val fpsSamples: List<Int>,
-    val tempSamples: List<Float>,
+    val avgPower: Float = 0f,
+    val fpsSamples: List<Int> = emptyList(),
+    val tempSamples: List<Float> = emptyList(),
     val cpuTempSamples: List<Float> = emptyList(),
-    val gpuTempSamples: List<Float> = emptyList()
+    val gpuTempSamples: List<Float> = emptyList(),
+    val cpuLoadSamples: List<Int> = emptyList(),
+    val gpuLoadSamples: List<Int> = emptyList()
 )
 
+@Composable
+private fun FactualSummaryCard(report: FactualSessionReport) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.Info,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = report.summaryTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(text = report.fpsVerdict, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.height(4.dp))
+            Text(text = report.cpuVerdict, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.height(4.dp))
+            Text(text = report.gpuVerdict, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+            Spacer(Modifier.height(4.dp))
+            Text(text = report.systemVerdict, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+// Exactly ONE @Composable annotation on PerformanceSummaryCard
 @Composable
 private fun PerformanceSummaryCard(
     stats: AnalyticsData,
@@ -544,7 +616,6 @@ private fun PerformanceSummaryCard(
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            // Header: App icon + Session label
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -563,9 +634,7 @@ private fun PerformanceSummaryCard(
 
             Spacer(Modifier.height(10.dp))
 
-            // 5-Column Grid Layout: Exactly 2 rows when CPU/GPU thermals exist (10 metrics total)
             if (hasSocTemps) {
-                // Row 1 (5 items): MAX, MIN, AVG, VARIANCE, SMOOTHNESS
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -609,7 +678,6 @@ private fun PerformanceSummaryCard(
 
                 Spacer(Modifier.height(10.dp))
 
-                // Row 2 (5 items): 5% LOW, BATTERY, CPU, GPU, POWER
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -651,8 +719,6 @@ private fun PerformanceSummaryCard(
                     )
                 }
             } else {
-                // Standard 4-Column Grid: 2 rows of 4 columns (8 metrics total)
-                // Row 1: MAX, MIN, AVG, VARIANCE
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -689,7 +755,6 @@ private fun PerformanceSummaryCard(
 
                 Spacer(Modifier.height(10.dp))
 
-                // Row 2: Smoothness, 5% Low, MAX Temp, AVG Power
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -766,410 +831,6 @@ private fun MetricTile(
 }
 
 @Composable
-private fun FpsTemperatureChartCard(stats: AnalyticsData) {
-    var touchX by remember { mutableStateOf<Float?>(null) }
-    val samples = stats.fpsSamples
-    val tempSamples = stats.tempSamples
-    val cpuSamples = stats.cpuTempSamples
-    val gpuSamples = stats.gpuTempSamples
-
-    val hasBatTemp = tempSamples.isNotEmpty()
-    val hasCpuTemp = cpuSamples.isNotEmpty()
-    val hasGpuTemp = gpuSamples.isNotEmpty()
-    val hasAnyTemp = hasBatTemp || hasCpuTemp || hasGpuTemp
-
-    val batColor = Color(0xFFFFA000)   // Amber/Orange for Battery
-    val cpuColor = Color(0xFFFF5722)   // Deep Orange/Coral for CPU
-    val gpuColor = Color(0xFFAB47BC)   // Purple for GPU
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.analytics_fps_chart),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                if (hasAnyTemp) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.analytics_temp_chart),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            // Chart Canvas
-            val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-            val fpsLineColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
-            val indicatorColor = MaterialTheme.colorScheme.primary
-
-            val maxFpsVal = max(120, ((stats.maxFps + 9) / 10) * 10)
-
-            val minTemp = 30f
-            val peakObservedTemp = maxOf(
-                tempSamples.maxOrNull() ?: 0f,
-                cpuSamples.maxOrNull() ?: 0f,
-                gpuSamples.maxOrNull() ?: 0f,
-                45f
-            )
-            val maxTemp = max(50f, peakObservedTemp + 2f)
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(175.dp)
-                    .pointerInput(samples) {
-                        detectTapGestures(
-                            onTap = { offset -> touchX = offset.x },
-                            onPress = { offset ->
-                                touchX = offset.x
-                                tryAwaitRelease()
-                                touchX = null
-                            }
-                        )
-                    }
-                    .pointerInput(samples) {
-                        detectDragGestures(
-                            onDrag = { change, _ -> touchX = change.position.x },
-                            onDragEnd = { touchX = null },
-                            onDragCancel = { touchX = null }
-                        )
-                    }
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val w = size.width
-                    val h = size.height
-                    val leftPadding = 32f
-                    val rightPadding = if (hasAnyTemp) 32f else 12f
-                    val topPadding = 12f
-                    val bottomPadding = 20f
-
-                    val chartWidth = w - leftPadding - rightPadding
-                    val chartHeight = h - topPadding - bottomPadding
-
-                    // 1. Draw horizontal grid lines (0, 30, 60, 90, 120...)
-                    val gridSteps = 4
-                    for (i in 0..gridSteps) {
-                        val y = topPadding + chartHeight * (i.toFloat() / gridSteps)
-                        drawLine(
-                            color = gridColor,
-                            start = Offset(leftPadding, y),
-                            end = Offset(w - rightPadding, y),
-                            strokeWidth = 1f,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
-                        )
-                    }
-
-                    // 2. Draw FPS Path
-                    if (samples.isNotEmpty()) {
-                        val fpsPath = Path()
-                        val stepX = if (samples.size > 1) chartWidth / (samples.size - 1) else chartWidth
-
-                        samples.forEachIndexed { i, fpsVal ->
-                            val x = leftPadding + i * stepX
-                            val normalizedFps = (fpsVal.toFloat() / maxFpsVal).coerceIn(0f, 1f)
-                            val y = topPadding + chartHeight * (1f - normalizedFps)
-                            if (i == 0) {
-                                fpsPath.moveTo(x, y)
-                            } else {
-                                fpsPath.lineTo(x, y)
-                            }
-                        }
-
-                        drawPath(
-                            path = fpsPath,
-                            color = fpsLineColor,
-                            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-                        )
-                    }
-
-                    // 3. Draw Temperature Paths (Battery, CPU, GPU) on shared temperature axis
-                    if (hasAnyTemp) {
-                        val tempRange = max(1f, maxTemp - minTemp)
-
-                        // Helper function to draw a temperature line
-                        fun drawTempLine(tempData: List<Float>, lineColor: Color) {
-                            if (tempData.isEmpty()) return
-                            val path = Path()
-                            val stepX = if (tempData.size > 1) chartWidth / (tempData.size - 1) else chartWidth
-                            tempData.forEachIndexed { i, tempVal ->
-                                val x = leftPadding + i * stepX
-                                val normalizedTemp = ((tempVal - minTemp) / tempRange).coerceIn(0f, 1f)
-                                val y = topPadding + chartHeight * (1f - normalizedTemp)
-                                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                            }
-                            drawPath(
-                                path = path,
-                                color = lineColor,
-                                style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
-                            )
-                        }
-
-                        // Draw Battery Temp
-                        drawTempLine(tempSamples, batColor)
-                        // Draw CPU Temp
-                        drawTempLine(cpuSamples, cpuColor)
-                        // Draw GPU Temp
-                        drawTempLine(gpuSamples, gpuColor)
-                    }
-
-                    // 4. Touch Indicator vertical line
-                    touchX?.let { tx ->
-                        val clampedX = tx.coerceIn(leftPadding, w - rightPadding)
-                        drawLine(
-                            color = indicatorColor,
-                            start = Offset(clampedX, topPadding),
-                            end = Offset(clampedX, topPadding + chartHeight),
-                            strokeWidth = 1.5.dp.toPx()
-                        )
-                    }
-                }
-
-                // Left Y-Axis labels (FPS: 120, 90, 60, 30, 0)
-                Column(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .padding(bottom = 24.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("$maxFpsVal", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("${maxFpsVal * 3 / 4}", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("${maxFpsVal / 2}", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("${maxFpsVal / 4}", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("0", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-
-                // Right Y-Axis labels (Temperature in °C when present)
-                if (hasAnyTemp) {
-                    val tempStep = (maxTemp - minTemp) / 4f
-                    Column(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .align(Alignment.TopEnd)
-                            .padding(bottom = 24.dp),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                        horizontalAlignment = Alignment.End
-                    ) {
-                        Text("${maxTemp.toInt()}°", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("${(minTemp + tempStep * 3).toInt()}°", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("${(minTemp + tempStep * 2).toInt()}°", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("${(minTemp + tempStep).toInt()}°", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("${minTemp.toInt()}°", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-
-                // Touch tooltip display
-                touchX?.let { tx ->
-                    if (samples.isNotEmpty()) {
-                        val sampleIdx = ((tx / (samples.size.toFloat())).toInt()).coerceIn(0, samples.lastIndex)
-                        val fpsAtTouch = samples[sampleIdx]
-                        val batAtTouch = if (hasBatTemp && sampleIdx < tempSamples.size) tempSamples[sampleIdx] else null
-                        val cpuAtTouch = if (hasCpuTemp && sampleIdx < cpuSamples.size) cpuSamples[sampleIdx] else null
-                        val gpuAtTouch = if (hasGpuTemp && sampleIdx < gpuSamples.size) gpuSamples[sampleIdx] else null
-
-                        Surface(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .padding(top = 4.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            shape = RoundedCornerShape(8.dp),
-                            shadowElevation = 3.dp,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(formatDuration(sampleIdx.toLong()), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                Text("$fpsAtTouch FPS", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                                if (batAtTouch != null && batAtTouch > 0f) {
-                                    Text(String.format(Locale.US, "BAT: %.1f°C", batAtTouch), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = batColor)
-                                }
-                                if (cpuAtTouch != null && cpuAtTouch > 0f) {
-                                    Text(String.format(Locale.US, "CPU: %.1f°C", cpuAtTouch), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = cpuColor)
-                                }
-                                if (gpuAtTouch != null && gpuAtTouch > 0f) {
-                                    Text(String.format(Locale.US, "GPU: %.1f°C", gpuAtTouch), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = gpuColor)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // X-Axis Time Labels
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 28.dp, end = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                val dur = stats.durationSeconds
-                Text("0", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(formatDuration(dur / 4), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(formatDuration(dur / 2), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(formatDuration(dur * 3 / 4), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(formatDuration(dur), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-
-            Spacer(Modifier.height(4.dp))
-
-            // Legend
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                LegendPill(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f), label = "FPS")
-                if (hasBatTemp) {
-                    Spacer(Modifier.width(14.dp))
-                    LegendPill(color = batColor, label = "BAT(°C)")
-                }
-                if (hasCpuTemp) {
-                    Spacer(Modifier.width(14.dp))
-                    LegendPill(color = cpuColor, label = "CPU(°C)")
-                }
-                if (hasGpuTemp) {
-                    Spacer(Modifier.width(14.dp))
-                    LegendPill(color = gpuColor, label = "GPU(°C)")
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FrameTimeChartCard(stats: AnalyticsData) {
-    val samples = stats.fpsSamples
-    val frameTimes = remember(samples) {
-        samples.map { if (it > 0) 1000f / it else 0f }
-    }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Text(
-                text = stringResource(R.string.analytics_frametime_chart),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Spacer(Modifier.height(8.dp))
-
-            val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
-            val barColor = Color(0xFF64B5F6) // Sky Blue matching Scene reference
-            val targetLine60Fps = Color(0xFF4CAF50).copy(alpha = 0.6f)
-            val maxFrameTime = 50f // 50ms cap (20 FPS)
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(145.dp)
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val w = size.width
-                    val h = size.height
-                    val leftPadding = 32f
-                    val rightPadding = 12f
-                    val topPadding = 12f
-                    val bottomPadding = 20f
-
-                    val chartWidth = w - leftPadding - rightPadding
-                    val chartHeight = h - topPadding - bottomPadding
-
-                    // 1. Draw horizontal grid lines (0, 8, 16.6, 25, 33.3, 41, 50 ms)
-                    val msMarkers = listOf(8f, 16.67f, 25f, 33.33f, 41f, 50f)
-                    msMarkers.forEach { ms ->
-                        val norm = (ms / maxFrameTime).coerceIn(0f, 1f)
-                        val y = topPadding + chartHeight * (1f - norm)
-                        drawLine(
-                            color = if (ms == 16.67f) targetLine60Fps else gridColor,
-                            start = Offset(leftPadding, y),
-                            end = Offset(w - rightPadding, y),
-                            strokeWidth = if (ms == 16.67f) 1.5f else 1f,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
-                        )
-                    }
-
-                    // 2. Draw Frame Time Bars / Histogram
-                    if (frameTimes.isNotEmpty()) {
-                        val barWidth = max(1f, chartWidth / frameTimes.size)
-                        frameTimes.forEachIndexed { i, msVal ->
-                            val x = leftPadding + i * barWidth
-                            val clampedMs = msVal.coerceIn(0f, maxFrameTime)
-                            val barHeight = chartHeight * (clampedMs / maxFrameTime)
-                            val y = topPadding + chartHeight - barHeight
-
-                            drawRect(
-                                color = barColor,
-                                topLeft = Offset(x, y),
-                                size = Size(max(1f, barWidth - 0.5f), barHeight)
-                            )
-                        }
-                    }
-                }
-
-                // Y-Axis ms Labels
-                Column(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .padding(bottom = 20.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("50", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("41", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("33", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("25", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("16", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = Color(0xFF4CAF50))
-                    Text("8", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-
-            // X-Axis Time Labels
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 28.dp, end = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                val dur = stats.durationSeconds
-                Text("0", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(formatDuration(dur / 4), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(formatDuration(dur / 2), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(formatDuration(dur * 3 / 4), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(formatDuration(dur), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
-
-@Composable
 private fun SessionRowCard(
     session: FpsSessionRecord,
     index: Int,
@@ -1182,101 +843,104 @@ private fun SessionRowCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onSelect),
+            .clickable { onSelect() },
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface
+            containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
+            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
         ),
         border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+            width = if (isSelected) 1.5.dp else 1.dp,
+            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
         )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                    .size(36.dp)
+                    .background(
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(10.dp)
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "$index",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = "#$index",
+                    style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
+                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(10.dp))
 
             Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "${session.avgFps} FPS avg",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = "• ${formatDuration(session.durationSeconds)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = formattedDate,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "${formatDuration(session.durationSeconds)} • Avg ${session.avgFps} FPS (Peak: ${session.maxFps} | Low: ${session.minFps})",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            IconButton(onClick = onShare, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.Share, contentDescription = "Share", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+            IconButton(onClick = onShare, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    imageVector = Icons.Default.Share,
+                    contentDescription = "Share",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
             }
 
-            IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+            IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    imageVector = Icons.Default.DeleteOutline,
+                    contentDescription = "Delete",
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }
 }
 
-@Composable
-private fun LegendPill(color: Color, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(10.dp)
-                .clip(CircleShape)
-                .background(color)
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-// Helpers for calculations and formatting
 private fun formatDuration(durationSeconds: Long): String {
-    val min = durationSeconds / 60
-    val sec = durationSeconds % 60
-    return if (min > 0) "${min}m ${sec}s" else "${sec}s"
+    val m = durationSeconds / 60
+    val s = durationSeconds % 60
+    return if (m > 0) "${m}m ${s}s" else "${s}s"
 }
 
 private fun calculateVariance(samples: List<Int>): Float {
     if (samples.isEmpty()) return 0f
     val mean = samples.average()
-    val sumSquared = samples.sumOf { (it - mean) * (it - mean) }
-    return String.format(Locale.US, "%.1f", kotlin.math.sqrt(sumSquared / samples.size)).toFloatOrNull() ?: 0f
+    val sumSq = samples.sumOf { (it - mean) * (it - mean) }
+    return kotlin.math.sqrt(sumSq / samples.size).toFloat()
 }
 
 private fun calculateSmoothness(samples: List<Int>, high: Int): Float {
     if (samples.isEmpty()) return 100f
-    val threshold = if (high >= 90) 60 else 45
-    val smoothCount = samples.count { it >= threshold }
-    return String.format(Locale.US, "%.1f", smoothCount.toFloat() / samples.size * 100f).toFloatOrNull() ?: 100f
+    val target = if (high >= 90) 60 else 45
+    val smooth = samples.count { it >= target }
+    return (smooth.toFloat() / samples.size) * 100f
 }
 
 private fun calculateLow5(samples: List<Int>, minFps: Int): Float {
@@ -1286,7 +950,7 @@ private fun calculateLow5(samples: List<Int>, minFps: Int): Float {
     return sorted[idx].toFloat()
 }
 
-private fun synthesizeSamples(durationSec: Long, avg: Int, min: Int, max: Int): List<Int> {
+private fun synthesizeSamples(durationSec: Long, avg: Int): List<Int> {
     val count = durationSec.toInt().coerceIn(1, 3600)
     return List(count) { avg }
 }
@@ -1297,31 +961,56 @@ private fun generateCsvContent(
     stats: AnalyticsData
 ): String {
     val sb = StringBuilder()
-    sb.appendLine("# FPS Meter - Performance Recording Data")
+    sb.appendLine("# FPS Meter Performance Telemetry Export")
     sb.appendLine("# Application: ${game.appName} (${game.packageName})")
-    sb.appendLine("# Exported Date: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())}")
-    sb.appendLine("# Session Mode: ${if (selectedSession != null) "Single Session (${stats.label})" else "All Sessions Combined"}")
+    sb.appendLine("# Export Date: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())}")
+
+    if (selectedSession != null) {
+        sb.appendLine("# Mode: Single Session (ID: ${selectedSession.id})")
+        sb.appendLine("# Session Date: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(selectedSession.startTime))}")
+        if (selectedSession.graphicsApi.isNotEmpty()) {
+            sb.appendLine("# Graphics API: ${selectedSession.graphicsApi}${if (selectedSession.apiAssumed) " (Assumed)" else ""}")
+        }
+        if (selectedSession.gpuSource.isNotEmpty()) {
+            sb.appendLine("# GPU Source: ${selectedSession.gpuSource}")
+        }
+        if (selectedSession.maxFrameMs > 0) {
+            sb.appendLine("# Max Frame Time: ${selectedSession.maxFrameMs} ms, Frames > 40ms: ${selectedSession.framesOver40Ms}")
+        }
+        if (selectedSession.coreClusters.isNotEmpty()) {
+            sb.appendLine("# CPU Core Clusters: ${selectedSession.coreClusters}")
+        }
+    } else {
+        sb.appendLine("# Mode: All Sessions Combined (${game.sessionCount} sessions)")
+    }
+
     sb.appendLine("# Duration: ${formatDuration(stats.durationSeconds)}")
     sb.appendLine("# Max FPS: ${stats.maxFps}, Min FPS: ${stats.minFps}, Avg FPS: ${stats.avgFps}")
-    sb.appendLine("# Variance: ${stats.variance}, Smoothness (>=45FPS): ${stats.smoothness}%, 5% Low FPS: ${stats.low5Fps}")
-    if (stats.maxTemp > 0f) sb.appendLine("# Max Battery Temperature: ${stats.maxTemp} C")
-    if (stats.maxCpuTemp > 0f) sb.appendLine("# Max CPU Temperature: ${stats.maxCpuTemp} C")
-    if (stats.maxGpuTemp > 0f) sb.appendLine("# Max GPU Temperature: ${stats.maxGpuTemp} C")
+    sb.appendLine("# Variance: ${stats.variance}, Smoothness: ${stats.smoothness}%, 5% Low FPS: ${stats.low5Fps}")
+    if (stats.maxTemp > 0f) sb.appendLine("# Max Battery Temperature: ${stats.maxTemp} °C")
+    if (stats.maxCpuTemp > 0f) sb.appendLine("# Max CPU Temperature: ${stats.maxCpuTemp} °C")
+    if (stats.maxGpuTemp > 0f) sb.appendLine("# Max GPU Temperature: ${stats.maxGpuTemp} °C")
     if (stats.avgPower > 0f) sb.appendLine("# Avg Power: ${stats.avgPower} W")
     sb.appendLine("#")
-    sb.appendLine("Elapsed_Seconds,FPS,FrameTime_ms,Battery_Temp_C,CPU_Temp_C,GPU_Temp_C")
+    sb.appendLine("Second,FPS,FrameTime_ms,Battery_Temp_C,CPU_Temp_C,GPU_Temp_C,CPU_Load_Pct,GPU_Load_Pct")
 
     val samples = stats.fpsSamples
     val temps = stats.tempSamples
     val cpuTemps = stats.cpuTempSamples
     val gpuTemps = stats.gpuTempSamples
+    val cpuLoads = stats.cpuLoadSamples
+    val gpuLoads = stats.gpuLoadSamples
 
-    samples.forEachIndexed { sec, fps ->
-        val frameTimeMs = if (fps > 0) String.format(Locale.US, "%.2f", 1000f / fps) else "0.00"
-        val batTemp = if (sec < temps.size && temps[sec] > 0f) String.format(Locale.US, "%.1f", temps[sec]) else ""
-        val cpuTemp = if (sec < cpuTemps.size && cpuTemps[sec] > 0f) String.format(Locale.US, "%.1f", cpuTemps[sec]) else ""
-        val gpuTemp = if (sec < gpuTemps.size && gpuTemps[sec] > 0f) String.format(Locale.US, "%.1f", gpuTemps[sec]) else ""
-        sb.appendLine("$sec,$fps,$frameTimeMs,$batTemp,$cpuTemp,$gpuTemp")
+    val maxLen = samples.size
+    for (i in 0 until maxLen) {
+        val fpsVal = samples[i]
+        val frameTimeMs = if (fpsVal > 0) String.format(Locale.US, "%.2f", 1000f / fpsVal) else "0.00"
+        val batTemp = if (i < temps.size && temps[i] > 0f) String.format(Locale.US, "%.1f", temps[i]) else ""
+        val cpuTemp = if (i < cpuTemps.size && cpuTemps[i] > 0f) String.format(Locale.US, "%.1f", cpuTemps[i]) else ""
+        val gpuTemp = if (i < gpuTemps.size && gpuTemps[i] > 0f) String.format(Locale.US, "%.1f", gpuTemps[i]) else ""
+        val cpuLoad = if (i < cpuLoads.size && cpuLoads[i] >= 0) cpuLoads[i].toString() else ""
+        val gpuLoad = if (i < gpuLoads.size && gpuLoads[i] >= 0) gpuLoads[i].toString() else ""
+        sb.appendLine("${i + 1},$fpsVal,$frameTimeMs,$batTemp,$cpuTemp,$gpuTemp,$cpuLoad,$gpuLoad")
     }
 
     return sb.toString()

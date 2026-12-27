@@ -110,7 +110,7 @@ object ShellHelper {
         var suVersion = ""
         var mountsRootHint = ""
         var isAvailable = checkSuBinaryAvailable()
-        var isGranted = _isRootGranted.value
+        val isGranted = _isRootGranted.value
 
         // 1. Locate su path via `which su`
         var whichProcess: Process? = null
@@ -208,39 +208,6 @@ object ShellHelper {
             }
         }
 
-        // 4. Test root permission if not yet confirmed
-        if (!isGranted && isAvailable) {
-            var idProcess: Process? = null
-            try {
-                idProcess = Runtime.getRuntime().exec(arrayOf("su", "-c", "id"))
-                val idOutput = BufferedReader(InputStreamReader(idProcess.inputStream)).readLine()?.trim() ?: ""
-                val exitCode = idProcess.waitFor()
-                if (exitCode == 0 && (idOutput.contains("uid=0") || idOutput.contains("root"))) {
-                    isGranted = true
-                    _isRootGranted.value = true
-                }
-            } catch (_: Exception) {
-            } finally {
-                try { idProcess?.destroy() } catch (_: Exception) {}
-            }
-        }
-
-        // If granted and suPath still empty, try su -c "which su"
-        if (isGranted && suPath.isEmpty()) {
-            var rootWhichProcess: Process? = null
-            try {
-                rootWhichProcess = Runtime.getRuntime().exec(arrayOf("su", "-c", "which su"))
-                val path = BufferedReader(InputStreamReader(rootWhichProcess.inputStream)).readLine()?.trim() ?: ""
-                rootWhichProcess.waitFor()
-                if (path.isNotEmpty() && path.contains("/")) {
-                    suPath = path
-                }
-            } catch (_: Exception) {
-            } finally {
-                try { rootWhichProcess?.destroy() } catch (_: Exception) {}
-            }
-        }
-
         // 5. Determine Root Manager
         val rootManager = resolveRootManager(
             suVersion = suVersion,
@@ -315,7 +282,7 @@ object ShellHelper {
     /**
      * Executes a shell command, choosing root (su -c) if useRoot is true, otherwise Shizuku if available.
      */
-    fun runShellCommand(command: String, useRoot: Boolean = false): String {
+    fun runShellCommand(command: String, useRoot: Boolean = false, allowShizukuFallback: Boolean = true): String {
         if (useRoot) {
             var process: Process? = null
             return try {
@@ -337,10 +304,10 @@ object ShellHelper {
                     return output.toString()
                 }
                 // If root command returned non-zero with no output, fall back to Shizuku
-                runShizukuProcess(command)
+                if (allowShizukuFallback) runShizukuProcess(command) else ""
             } catch (e: Exception) {
                 Log.e(TAG, "Error running root command: $command", e)
-                runShizukuProcess(command)
+                if (allowShizukuFallback) runShizukuProcess(command) else ""
             } finally {
                 try {
                     process?.destroy()
@@ -350,7 +317,7 @@ object ShellHelper {
         }
 
         // Shizuku fallback
-        return runShizukuProcess(command)
+        return if (allowShizukuFallback) runShizukuProcess(command) else ""
     }
 
     @Suppress("DEPRECATION")

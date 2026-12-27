@@ -41,6 +41,8 @@ class FloatingToggleButton(
     private val onStopRecording: () -> Unit,
     private val isRecordingActive: () -> Boolean,
     private val isOverlayVisible: () -> Boolean,
+    private val getActivePackage: () -> String?,
+    private val verifyTarget: (String, (Boolean) -> Unit) -> Unit,
     private val getActiveGameName: () -> String,
     private val isGameRecordingConfigured: () -> Boolean,
     private val onReturnToApp: () -> Unit = {
@@ -153,6 +155,16 @@ class FloatingToggleButton(
     }
 
     @SuppressLint("ClickableViewAccessibility")
+    fun resize() {
+        val reopen = isMenuAttached
+        hideMenu()
+        val metrics = context.resources.displayMetrics
+        wmLayoutParams.x = wmLayoutParams.x.coerceIn(0, maxOf(0,metrics.widthPixels-buttonSize))
+        wmLayoutParams.y = wmLayoutParams.y.coerceIn(0, maxOf(0,metrics.heightPixels-buttonSize))
+        if (bubbleView.isAttachedToWindow) runCatching { windowManager.updateViewLayout(bubbleView,wmLayoutParams) }
+        if (reopen) showMenu()
+    }
+
     fun showMenu() {
         if (isMenuAttached) {
             refreshMenuContent()
@@ -174,7 +186,7 @@ class FloatingToggleButton(
                 screenHeight = currentMetrics.heightPixels
             }
 
-            val menuWidth = (240 * displayMetrics.density).toInt()
+            val menuWidth = minOf((290 * displayMetrics.density).toInt(),screenWidth*9/10)
             val minX = (8 * displayMetrics.density).toInt()
             val maxX = maxOf(minX, screenWidth - menuWidth - minX)
 
@@ -187,14 +199,14 @@ class FloatingToggleButton(
             val menuX = if (maxX >= minX) rawMenuX.coerceIn(minX, maxX) else minX
 
             val minY = (16 * displayMetrics.density).toInt()
-            val estimatedMenuHeight = (220 * displayMetrics.density).toInt()
+            val estimatedMenuHeight = minOf((570 * displayMetrics.density).toInt(),screenHeight - minY*2)
             val maxY = maxOf(minY, screenHeight - estimatedMenuHeight - minY)
             val targetY = wmLayoutParams.y - (20 * displayMetrics.density).toInt()
             val menuY = if (maxY >= minY) targetY.coerceIn(minY, maxY) else minY
 
             val menuLayoutParams = WindowManager.LayoutParams(
                 menuWidth,
-                WindowManager.LayoutParams.WRAP_CONTENT,
+                estimatedMenuHeight,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                         WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -207,7 +219,10 @@ class FloatingToggleButton(
                 y = menuY
             }
 
-            val view = buildMenuView()
+            val view = android.widget.ScrollView(context).apply {
+                addView(buildMenuView())
+                isFillViewport = true
+            }
             windowManager.addView(view, menuLayoutParams)
             menuView = view
             isMenuAttached = true
@@ -491,6 +506,8 @@ class FloatingToggleButton(
         }
         menuOverlayBtn = overlayBtn
         root.addView(overlayBtn)
+        if (org.perfettolab.foundation.DiagnosticRuntime.unavailable() == null)
+            root.addView(PerfettoMenu(context,getActivePackage,verifyTarget))
 
         // 4. Return to App Button
         val returnAppBtn = TextView(context).apply {

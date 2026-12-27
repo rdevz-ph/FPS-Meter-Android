@@ -22,6 +22,7 @@ class SurfaceFlingerFpsMonitor(
     private var method: SurfaceFlingerMethod = SurfaceFlingerMethod.LATENCY,
     private val onFpsUpdate: (fps: Int, frameTimeMs: Float, api: GraphicsApi, layerName: String?, foregroundPackage: String?) -> Unit = { _, _, _, _, _ -> },
     private val onFallbackNeeded: () -> Unit = {},
+    private val homePackage: String? = null,
     private var useRoot: Boolean = false
 ) {
     companion object {
@@ -43,6 +44,14 @@ class SurfaceFlingerFpsMonitor(
     private var apiCheckCounter = 0
 
     private var consecutiveFailures = 0
+    // --- Slice 1: frame hitches and API provenance ---
+    @Volatile private var lastWorstFrameMs = 0
+    @Volatile private var lastFramesOver40 = 0
+    @Volatile private var apiAssumed = false
+
+    fun getLastWorstFrameMs(): Int = lastWorstFrameMs
+    fun getLastFramesOver40(): Int = lastFramesOver40
+    fun isApiAssumed(): Boolean = apiAssumed
 
     fun setMethod(newMethod: SurfaceFlingerMethod) {
         if (method != newMethod) {
@@ -55,6 +64,7 @@ class SurfaceFlingerFpsMonitor(
             Log.d(TAG, "Switched SurfaceFlinger method to: $method")
         }
     }
+
 
     fun setUseRoot(enabled: Boolean) {
         useRoot = enabled
@@ -135,11 +145,12 @@ class SurfaceFlingerFpsMonitor(
         val now = System.currentTimeMillis()
         val elapsedMs = if (lastSampleTime == 0L) 1000L else (now - lastSampleTime).coerceAtLeast(1L)
         lastSampleTime = now
+        lastWorstFrameMs = 0
+        lastFramesOver40 = 0
 
         // 1. Identify Foreground Package and System State
-        val fgState = getForegroundState()
-        var foregroundPkg = fgState.packageName
-        if (fgState.isHomeOrSystem) {
+        val foregroundPkg = getForegroundPackage()
+        if (foregroundPkg == null) {
             // User is on home screen, launcher, recents, or system UI
             currentForegroundPackage = null
             currentTargetLayer = null
@@ -148,7 +159,6 @@ class SurfaceFlingerFpsMonitor(
             lastLayerFrameCount = -1L
             zeroFpsCount = 0
             apiCheckCounter = 0
-            foregroundPkg = null
         }
 
         // Handle package changes and graphics API detection if package is known
@@ -188,11 +198,6 @@ class SurfaceFlingerFpsMonitor(
         // 2. Branch based on selected method
         if (method == SurfaceFlingerMethod.TIMESTATS) {
             val statsResult = sampleTimeStatsFps(foregroundPkg)
-            val effectivePkg = foregroundPkg ?: statsResult.resolvedPackage
-            if (effectivePkg != null && effectivePkg != currentForegroundPackage) {
-                currentForegroundPackage = effectivePkg
-                currentGraphicsApi = detectGraphicsApi(effectivePkg)
-            }
             consecutiveFailures = 0
             withContext(Dispatchers.Main) {
                 onFpsUpdate(statsResult.fps, statsResult.frameTimeMs, currentGraphicsApi, null, currentForegroundPackage)
@@ -249,11 +254,6 @@ class SurfaceFlingerFpsMonitor(
         // 4. Fallback to TimeStats: Layer latency returned 0 FPS or layer could not be resolved
         val fallbackResult = sampleTimeStatsFps(foregroundPkg)
         if (fallbackResult.fps > 0) {
-            val effectivePkg = foregroundPkg ?: fallbackResult.resolvedPackage
-            if (effectivePkg != null && effectivePkg != currentForegroundPackage) {
-                currentForegroundPackage = effectivePkg
-                currentGraphicsApi = detectGraphicsApi(effectivePkg)
-            }
             zeroFpsCount = 0
             consecutiveFailures = 0
             withContext(Dispatchers.Main) {
@@ -281,10 +281,34 @@ class SurfaceFlingerFpsMonitor(
 
         consecutiveFailures = 0
         withContext(Dispatchers.Main) {
-            onFpsUpdate(0, 0f, currentGraphicsApi, currentTargetLayer, foregroundPkg ?: currentForegroundPackage)
+            onFpsUpdate(0, 0f, currentGraphicsApi, currentTargetLayer, foregroundPkg)
         }
     }
-
+    /**
+     * Longest gap between consecutive frames (ms) and how many gaps exceeded 40 ms, using only frames
+     * newer than the previous sample so nothing is counted twice. Timestamps are nanoseconds.
+     */
+    private fun updateFrameStats(timestamps: List<Long>, previousLast: Long) {
+        val sorted = timestamps.sorted()
+        val continuing = previousLast > 0L && sorted.last() >= previousLast
+        val usable = if (continuing) sorted.filter { it > previousLast } else sorted
+        if (usable.isEmpty()) {
+            lastWorstFrameMs = 0
+            lastFramesOver40 = 0
+            return
+        }
+        var worst = 0L
+        var over = 0
+        var prev = if (continuing) previousLast else usable.first()
+        for (t in usable) {
+            val gap = t - prev
+            if (gap > worst) worst = gap
+            if (gap > 40_000_000L) over++
+            prev = t
+        }
+        lastWorstFrameMs = (worst / 1_000_000L).toInt()
+        lastFramesOver40 = over
+    }
     private data class MeasurementResult(val fps: Int, val frameTimeMs: Float)
 
     private fun measureLayerFps(layer: String, elapsedMs: Long, api: GraphicsApi): MeasurementResult {
@@ -318,6 +342,7 @@ class SurfaceFlingerFpsMonitor(
 
             if (presentTimestamps.isNotEmpty()) {
                 val currentMax = presentTimestamps.maxOrNull() ?: 0L
+                updateFrameStats(presentTimestamps, lastPresentTimestamp)
 
                 if (lastPresentTimestamp == 0L || currentMax < lastPresentTimestamp) {
                     if (presentTimestamps.size >= 2) {
@@ -331,6 +356,8 @@ class SurfaceFlingerFpsMonitor(
                             }
                         }
                     }
+
+
                     lastPresentTimestamp = currentMax
                 } else {
                     val newFrames = presentTimestamps.filter { it > lastPresentTimestamp }
@@ -407,20 +434,8 @@ class SurfaceFlingerFpsMonitor(
             }
         }
 
-        // Priority 2: Match any active candidate game layer
-        val candidateLayers = layers.filter { isCandidateGameLayer(it.layerName) && it.totalFrames > 0 }
-        val bestCandidate = candidateLayers.firstOrNull { it.layerName.contains("SurfaceView", ignoreCase = true) }
-            ?: candidateLayers.maxByOrNull { it.totalFrames }
-            ?: candidateLayers.firstOrNull()
-
-        if (bestCandidate != null && bestCandidate.averageFps > 0f) {
-            val extractedPkg = extractPackageFromLayerName(bestCandidate.layerName)
-            val fps = bestCandidate.averageFps.roundToInt()
-            val frameTime = if (fps > 0) 1000f / bestCandidate.averageFps else 0f
-            return TimeStatsResult(fps, frameTime, extractedPkg)
-        }
-
-        // Priority 3: Global compositor averageFPS (keeps FPS reliable everywhere, even outside games)
+        if (targetPkg != null) return TimeStatsResult(0, 0f, null)
+        // Global compositor averageFPS (keeps FPS reliable everywhere, even outside games)
         val globalMatch = Regex("averageFPS\\s*=\\s*([0-9.]+)").find(output)
         if (globalMatch != null) {
             val avgFps = globalMatch.groupValues[1].toFloatOrNull() ?: 0f
@@ -533,47 +548,10 @@ class SurfaceFlingerFpsMonitor(
         }
     }
 
-    private data class ForegroundState(
-        val packageName: String?,
-        val isHomeOrSystem: Boolean
-    )
-
-    private fun getForegroundState(): ForegroundState {
-        val windowOutput = runShellCommand("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'")
-        for (line in windowOutput.lines()) {
-            val match = Regex("(?:mCurrentFocus|mFocusedApp)=.*?([a-zA-Z0-9._]+)/[a-zA-Z0-9._]+").find(line)
-            if (match != null) {
-                val pkg = match.groupValues[1]
-                if (isSystemOrLauncher(pkg)) {
-                    return ForegroundState(null, isHomeOrSystem = true)
-                }
-                return ForegroundState(pkg, isHomeOrSystem = false)
-            }
-        }
-
-        // Fallback: dumpsys activity
-        val actOutput = runShellCommand("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity'")
-        for (line in actOutput.lines()) {
-            val match = Regex("(?:topResumedActivity|mResumedActivity|ResumedActivity).*?([a-zA-Z0-9._]+)/[a-zA-Z0-9._]+").find(line)
-            if (match != null) {
-                val pkg = match.groupValues[1]
-                if (isSystemOrLauncher(pkg)) {
-                    return ForegroundState(null, isHomeOrSystem = true)
-                }
-                return ForegroundState(pkg, isHomeOrSystem = false)
-            }
-            val generalMatch = Regex("([a-zA-Z0-9._]+)/[a-zA-Z0-9._]+").find(line)
-            if (generalMatch != null) {
-                val pkg = generalMatch.groupValues[1]
-                if (isSystemOrLauncher(pkg)) {
-                    return ForegroundState(null, isHomeOrSystem = true)
-                }
-                return ForegroundState(pkg, isHomeOrSystem = false)
-            }
-        }
-
-        return ForegroundState(null, isHomeOrSystem = false)
-    }
+    private fun getForegroundPackage(): String? = ForegroundTarget.eligible(
+        ForegroundTarget.resolve(runShellCommand("dumpsys window | grep mCurrentFocus")) {
+            runShellCommand("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity'")
+        }, homePackage)
 
     private fun isSystemOrLauncher(pkg: String): Boolean {
         if (pkg == "android" ||
@@ -594,6 +572,7 @@ class SurfaceFlingerFpsMonitor(
      */
     private fun detectGraphicsApi(packageName: String): GraphicsApi {
         try {
+            apiAssumed = false
             // 1. Primary inspection via Android GPU service: dumpsys gpu
             val gpuOutput = runShellCommand("dumpsys gpu")
             val packageSections = extractPackageSectionsFromGpuDump(gpuOutput, packageName)
@@ -628,8 +607,10 @@ class SurfaceFlingerFpsMonitor(
             if (lowerPkg.contains("genshinimpact") || lowerPkg.contains("hoyoverse")) {
                 return GraphicsApi.VULKAN
             }
+            apiAssumed = true // everything below is a guess, not a detection
         } catch (e: Exception) {
             Log.w(TAG, "Failed to detect graphics API for $packageName", e)
+            apiAssumed = true
         }
 
         return GraphicsApi.OPENGL // Safe standard default on Android

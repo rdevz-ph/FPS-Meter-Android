@@ -232,8 +232,7 @@ fun MainScreen(
                 putExtra(FpsOverlayService.EXTRA_SHOW_SOC_NAME, settings.showSocName)
                 putExtra(FpsOverlayService.EXTRA_USE_ROOT, settings.useRoot)
             }
-            context.startForegroundService(intent)
-            viewModel.setOverlayRunning(true)
+            viewModel.setOverlayRunning(FpsOverlayService.requestStart(context, intent))
         } else {
             context.startActivity(
                 Intent(
@@ -447,8 +446,7 @@ fun MainScreen(
                             putExtra(FpsOverlayService.EXTRA_SHOW_SOC_NAME, settings.showSocName)
                             putExtra(FpsOverlayService.EXTRA_USE_ROOT, settings.useRoot)
                         }
-                        context.startForegroundService(intent)
-                        viewModel.setOverlayRunning(true)
+                        viewModel.setOverlayRunning(FpsOverlayService.requestStart(context, intent))
                     },
                     onStop = {
                         onStopOverlay()
@@ -490,7 +488,7 @@ fun MainScreen(
                                 putExtra(FpsOverlayService.EXTRA_SHOW_SOC_NAME, newSettings.showSocName)
                                 putExtra(FpsOverlayService.EXTRA_USE_ROOT, newSettings.useRoot)
                             }
-                            context.startForegroundService(intent)
+                            FpsOverlayService.requestStart(context, intent)
                         }
                     }
                 )
@@ -510,7 +508,7 @@ fun MainScreen(
                                 putExtra(FpsOverlayService.EXTRA_AUTO_HIDE_FLOATING_BUBBLE, newSettings.autoHideFloatingBubble)
                                 putExtra(FpsOverlayService.EXTRA_FLOATING_BUBBLE_ALPHA, newSettings.floatingBubbleAlpha)
                             }
-                            context.startForegroundService(intent)
+                            FpsOverlayService.requestStart(context, intent)
                         }
                     },
                     onToggleAutoHideBubble = { enabled ->
@@ -525,7 +523,7 @@ fun MainScreen(
                                 putExtra(FpsOverlayService.EXTRA_AUTO_HIDE_FLOATING_BUBBLE, newSettings.autoHideFloatingBubble)
                                 putExtra(FpsOverlayService.EXTRA_FLOATING_BUBBLE_ALPHA, newSettings.floatingBubbleAlpha)
                             }
-                            context.startForegroundService(intent)
+                            FpsOverlayService.requestStart(context, intent)
                         }
                     },
                     onBubbleAlphaChange = { alpha ->
@@ -535,7 +533,7 @@ fun MainScreen(
                             val intent = Intent(context, FpsOverlayService::class.java).apply {
                                 putExtra(FpsOverlayService.EXTRA_FLOATING_BUBBLE_ALPHA, newSettings.floatingBubbleAlpha)
                             }
-                            context.startForegroundService(intent)
+                            FpsOverlayService.requestStart(context, intent)
                         }
                     }
                 )
@@ -2065,6 +2063,49 @@ fun OverlaySettingsPanel(
             }
         }
 
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            "Heavy Metrics (Report Sheet)",
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            "Recorded to session data only. Zero background cost when off.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        // Per-core CPU toggle
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Per-Core CPU Logging", style = MaterialTheme.typography.labelMedium)
+                Text("Records all 8 cores to find bottlenecks", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(
+                checked = settings.heavyMetricsPerCore,
+                onCheckedChange = { onChange(settings.copy(heavyMetricsPerCore = it)) },
+                modifier = Modifier.scale(0.8f)
+            )
+        }
+
+        // GPU Clock toggle
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("GPU Clock Speed Logging", style = MaterialTheme.typography.labelMedium)
+                Text("Detects thermal throttling", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(
+                checked = settings.heavyMetricsGpuClock,
+                onCheckedChange = { onChange(settings.copy(heavyMetricsGpuClock = it)) },
+                modifier = Modifier.scale(0.8f)
+            )
+        }
         Spacer(Modifier.height(10.dp))
 
         // Single-line overlay toggle

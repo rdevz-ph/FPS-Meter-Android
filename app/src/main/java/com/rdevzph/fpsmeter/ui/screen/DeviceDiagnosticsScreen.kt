@@ -53,10 +53,14 @@ import com.rdevzph.fpsmeter.viewmodel.OverlaySettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import rikka.shizuku.Shizuku
-import java.io.BufferedReader
+import com.rdevzph.fpsmeter.capability.Availability
+import com.rdevzph.fpsmeter.capability.CapabilityCommands
+import com.rdevzph.fpsmeter.capability.CapabilityStore
+import com.rdevzph.fpsmeter.capability.ExecutionRoute
+import com.rdevzph.fpsmeter.capability.Resolution
+import com.rdevzph.fpsmeter.capability.ShizukuAccess
+import com.rdevzph.fpsmeter.util.DeviceHardwareHelper
 import java.io.File
-import java.io.InputStreamReader
 import kotlin.math.roundToInt
 
 data class DiagnosticItem(
@@ -84,6 +88,10 @@ data class DeviceDiagnosticData(
     val supportedModes: String = "",
     val densityDpi: Int = 0,
     val cpuCores: Int = 0,
+    val sharedSoc: String = "",
+    val frequencyGroups: String = "",
+    val gpuCapability: String = "",
+    val accessGeneration: Long = -1,
     val cpuArch: String = "",
     val glEsVersion: String = "",
     val vulkanSupport: String = "",
@@ -131,22 +139,19 @@ fun DeviceDiagnosticsScreen(
     var diagnosticData by remember { mutableStateOf(DeviceDiagnosticData()) }
     var isLoading by remember { mutableStateOf(true) }
 
-    fun loadDiagnostics() {
-        coroutineScope.launch {
-            isLoading = true
-            diagnosticData = fetchDiagnostics(context)
-            isLoading = false
-        }
-    }
+    val access by ShizukuAccess.states.collectAsState()
+    var refresh by remember { mutableIntStateOf(0) }
+    var loadedRefresh by remember { mutableIntStateOf(0) }
 
     fun getShellRunner(): (String) -> String {
         return if (diagnosticData.privilegedProvider == "Root") {
-            { cmd -> ShellHelper.runShellCommand(cmd, useRoot = true).trim() }
+            ::runVerifiedRootShell
         } else {
             ::runShizukuShell
         }
     }
 
+    val dumpFailure = stringResource(R.string.diag_dump_failed_toast)
     val saveDumpLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/plain")
     ) { uri: Uri? ->
@@ -154,15 +159,15 @@ fun DeviceDiagnosticsScreen(
             coroutineScope.launch(Dispatchers.IO) {
                 try {
                     val dump = generateThermalZoneDump(diagnosticData, getShellRunner())
-                    context.contentResolver.openOutputStream(uri)?.use { os ->
+                    checkNotNull(context.contentResolver.openOutputStream(uri)) { "Storage provider did not open the destination" }.use { os ->
                         os.write(dump.toByteArray(Charsets.UTF_8))
                     }
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(R.string.diag_dump_saved_toast), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, R.string.diag_dump_saved_toast, Toast.LENGTH_SHORT).show()
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        Toast.makeText(context, context.getString(R.string.diag_dump_failed_toast, e.message ?: ""), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, dumpFailure.format(java.util.Locale.getDefault(), e.message.orEmpty()), Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -189,13 +194,16 @@ fun DeviceDiagnosticsScreen(
             withContext(Dispatchers.Main) {
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 clipboard?.setPrimaryClip(ClipData.newPlainText("Thermal Zones Dump", dump))
-                Toast.makeText(context, context.getString(R.string.diag_dump_copied_toast), Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, R.string.diag_dump_copied_toast, Toast.LENGTH_SHORT).show()
             }
         }
     }
 
-    LaunchedEffect(Unit) {
-        loadDiagnostics()
+    LaunchedEffect(refresh) {
+        isLoading = true
+        diagnosticData = fetchDiagnostics(context, refresh != loadedRefresh)
+        loadedRefresh = refresh
+        isLoading = false
     }
 
     BackHandler(onBack = onBack)
@@ -228,7 +236,7 @@ fun DeviceDiagnosticsScreen(
                 },
                 actions = {
                     IconButton(
-                        onClick = { loadDiagnostics() },
+                        onClick = { refresh++ },
                         enabled = !isLoading
                     ) {
                         Icon(
@@ -370,6 +378,14 @@ fun DeviceDiagnosticsScreen(
                     DiagnosticItem("OpenGL ES Version", diagnosticData.glEsVersion),
                     DiagnosticItem("Vulkan Hardware Support", diagnosticData.vulkanSupport)
                 )
+                if (diagnosticData.sharedSoc.isNotBlank()) socItems.add(DiagnosticItem("SoC (app)", diagnosticData.sharedSoc))
+                if (diagnosticData.frequencyGroups.isNotBlank()) {
+                    socItems.add(DiagnosticItem("Observed CPU frequency groups", diagnosticData.frequencyGroups))
+                }
+                if (diagnosticData.gpuCapability.isNotBlank()) {
+                    val current = diagnosticData.accessGeneration == access.generation
+                    socItems.add(DiagnosticItem("GPU load source", if (current) diagnosticData.gpuCapability else "Refresh required"))
+                }
                 val providerTag = if (diagnosticData.privilegedProvider != "None") " (${diagnosticData.privilegedProvider})" else ""
                 if (diagnosticData.socModelShizuku.isNotEmpty()) {
                     socItems.add(DiagnosticItem("SoC Model$providerTag", diagnosticData.socModelShizuku))
@@ -443,7 +459,8 @@ fun DeviceDiagnosticsScreen(
 
                         Spacer(Modifier.height(12.dp))
 
-                        DiagnosticRow("Operating Mode", diagnosticData.operatingMode)
+                        DiagnosticRow("Operating Mode", if (access.generation == diagnosticData.accessGeneration)
+                            diagnosticData.operatingMode else "Refresh required")
                         DiagnosticRow("Root Access", if (diagnosticData.rootGranted) "Granted" else if (diagnosticData.rootAvailable) "Available (Not Granted)" else "Not Available")
                         if (diagnosticData.rootAvailable || diagnosticData.rootGranted) {
                             DiagnosticRow("Root Manager", diagnosticData.rootManager)
@@ -457,13 +474,18 @@ fun DeviceDiagnosticsScreen(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                         Spacer(Modifier.height(8.dp))
 
-                        DiagnosticRow("Shizuku Service", if (diagnosticData.shizukuRunning) "Running" else "Not Running")
-                        DiagnosticRow("Shizuku Permission", if (diagnosticData.shizukuPermission) "Granted" else "Denied")
-                        if (diagnosticData.shizukuRunning) {
-                            DiagnosticRow("Shizuku API Version", "v${diagnosticData.shizukuVersion}")
+                        DiagnosticRow("Shizuku Service", if (access.running) "Running" else "Not Running")
+                        DiagnosticRow("Shizuku Permission", when {
+                            access.granted -> "Granted"
+                            access.permission == Availability.DENIED -> "Denied"
+                            else -> "Unavailable"
+                        })
+                        if (access.running && access.version > 0) {
+                            DiagnosticRow("Shizuku API Version", "v${access.version}")
                         }
 
-                        val isPrivilegedConnected = diagnosticData.rootGranted || (diagnosticData.shizukuRunning && diagnosticData.shizukuPermission)
+                        val isPrivilegedConnected = access.granted ||
+                            (access.generation == diagnosticData.accessGeneration && diagnosticData.rootGranted)
                         if (!isPrivilegedConnected) {
                             Spacer(Modifier.height(8.dp))
                             Text(
@@ -666,7 +688,7 @@ private fun DiagnosticRow(label: String, value: String) {
     }
 }
 
-private suspend fun fetchDiagnostics(context: Context): DeviceDiagnosticData = withContext(Dispatchers.IO) {
+private suspend fun fetchDiagnostics(context: Context, refresh: Boolean): DeviceDiagnosticData = withContext(Dispatchers.IO) {
     val pm = context.packageManager
     val appVersion = try {
         val pInfo = pm.getPackageInfo(context.packageName, 0)
@@ -790,14 +812,12 @@ private suspend fun fetchDiagnostics(context: Context): DeviceDiagnosticData = w
     // Root diagnostics
     val rootInfo = ShellHelper.detectRootDiagnostics()
 
-    // Shizuku diagnostics
-    val isShizukuRunning = try { Shizuku.pingBinder() } catch (_: Exception) { false }
-    val isShizukuPermission = try {
-        isShizukuRunning && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-    } catch (_: Exception) { false }
-    val shizukuVersion = try { if (isShizukuRunning) Shizuku.getVersion() else 0 } catch (_: Exception) { 0 }
-
-    val isUsingRoot = settings.useRoot && rootInfo.isGranted
+    val access = ShizukuAccess.refresh()
+    val isShizukuRunning = access.running
+    val isShizukuPermission = access.granted
+    val shizukuVersion = access.version
+    val isUsingRoot = settings.useRoot && rootInfo.isGranted &&
+        CapabilityCommands.read(ExecutionRoute.ROOT, "id -u").let { it.actual == ExecutionRoute.ROOT && it.output == "0" }
     val isUsingShizuku = !isUsingRoot && isShizukuPermission
 
     val operatingMode = when {
@@ -805,7 +825,8 @@ private suspend fun fetchDiagnostics(context: Context): DeviceDiagnosticData = w
         isUsingShizuku -> "Shizuku Mode (Active)"
         rootInfo.isGranted -> "Unprivileged (Root granted, disabled in settings)"
         rootInfo.isAvailable -> "Unprivileged (Root binary detected, not granted)"
-        isShizukuRunning -> "Unprivileged (Shizuku running, permission denied)"
+        access.permission == Availability.DENIED -> "Unprivileged (Shizuku running, permission denied)"
+        isShizukuRunning -> "Unprivileged (Shizuku permission unknown)"
         else -> "Unprivileged (Standard)"
     }
 
@@ -814,7 +835,7 @@ private suspend fun fetchDiagnostics(context: Context): DeviceDiagnosticData = w
 
     fun runPrivilegedShell(command: String): String {
         return if (isUsingRoot) {
-            ShellHelper.runShellCommand(command, useRoot = true).trim()
+            runVerifiedRootShell(command)
         } else if (isUsingShizuku) {
             runShizukuShell(command)
         } else {
@@ -876,6 +897,21 @@ private suspend fun fetchDiagnostics(context: Context): DeviceDiagnosticData = w
         }
     }
 
+    val store = CapabilityStore.shared
+    val soc = store.soc(refresh)
+    val maxima = store.cpu(refresh)
+    val frequencyGroups = DeviceHardwareHelper.clustersFromMaxFreqs(maxima.indexedValues)
+    val gpu = store.gpu(refresh = refresh, remember = true, includeScalar = true)
+    val gpuLabel = when (gpu) {
+        is Resolution.Selected -> "${gpu.observation.source.id} ? ${gpu.observation.source.format} ? ${gpu.observation.actualRoute}"
+        is Resolution.NeedsProbe -> "Qualification pending"
+        is Resolution.Withheld -> {
+            val prior = store.historicalHints().joinToString { it.id }
+            val why = gpu.reasons.joinToString()
+            if (prior.isEmpty()) why else "$why. Previously recognized: $prior"
+        }
+    }
+
     DeviceDiagnosticData(
         deviceModel = Build.MODEL,
         manufacturer = Build.MANUFACTURER,
@@ -896,6 +932,10 @@ private suspend fun fetchDiagnostics(context: Context): DeviceDiagnosticData = w
         densityDpi = densityDpi,
         appVersion = appVersion,
         cpuCores = Runtime.getRuntime().availableProcessors(),
+        sharedSoc = soc.value,
+        frequencyGroups = if (frequencyGroups.isBlank()) "" else "$frequencyGroups (${maxima.method}${if (maxima.complete) "" else ", partial"})",
+        gpuCapability = gpuLabel,
+        accessGeneration = access.generation,
         cpuArch = System.getProperty("os.arch") ?: "Unknown",
         glEsVersion = glEsVersion,
         vulkanSupport = vulkanSupport,
@@ -913,7 +953,7 @@ private suspend fun fetchDiagnostics(context: Context): DeviceDiagnosticData = w
         accessibilityRunning = accessibilityRunning,
         overlayServiceRunning = overlayServiceRunning,
         operatingMode = operatingMode,
-        rootGranted = rootInfo.isGranted,
+        rootGranted = isUsingRoot || (!settings.useRoot && rootInfo.isGranted),
         rootAvailable = rootInfo.isAvailable,
         rootManager = rootInfo.rootManager,
         suBinaryPath = rootInfo.suPath,
@@ -933,26 +973,12 @@ private suspend fun fetchDiagnostics(context: Context): DeviceDiagnosticData = w
     )
 }
 
-@Suppress("DEPRECATION")
-private fun runShizukuShell(command: String): String {
-    var process: Process? = null
-    return try {
-        process = Shizuku.newProcess(arrayOf("sh", "-c", command), null, null)
-        val sb = StringBuilder()
-        BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
-            var line: String?
-            while (reader.readLine().also { line = it } != null) {
-                sb.append(line).append("\n")
-            }
-        }
-        process.waitFor()
-        sb.toString().trim()
-    } catch (_: Exception) {
-        ""
-    } finally {
-        try { process?.destroy() } catch (_: Exception) {}
-    }
-}
+private fun runVerifiedRootShell(command: String): String =
+    ShellHelper.runShellCommand("[ \"\$(id -u)\" = 0 ] || exit 125; $command", useRoot = true,
+        allowShizukuFallback = false).trim()
+
+private fun runShizukuShell(command: String): String =
+    if (ShizukuAccess.refresh().granted) ShellHelper.runShellCommand(command).trim() else ""
 
 private fun formatMarkdownReport(d: DeviceDiagnosticData): String {
     val sb = StringBuilder()

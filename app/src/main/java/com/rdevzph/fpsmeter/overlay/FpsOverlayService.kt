@@ -105,6 +105,21 @@ class FpsOverlayService : Service() {
         var isRunning = false
         var isAutoStarted = false
 
+        fun requestStart(context: Context, intent: Intent): Boolean {
+            try {
+                if (android.provider.Settings.canDrawOverlays(context)) {
+                    context.startForegroundService(intent)
+                    return true
+                }
+            } catch (_: SecurityException) {
+                // A grant may have been revoked between selection and dispatch.
+            } catch (_: IllegalStateException) {
+                // Background foreground-service launches can be denied.
+            }
+            Toast.makeText(context, "Overlay start blocked. Open FPS Meter and check overlay access.", Toast.LENGTH_LONG).show()
+            return false
+        }
+
         fun stop(context: Context) {
             isRunning = false
             isAutoStarted = false
@@ -125,13 +140,24 @@ class FpsOverlayService : Service() {
     private lateinit var overlayView: TextView
     private lateinit var layoutParams: WindowManager.LayoutParams
     private var floatingToggleButton: FloatingToggleButton? = null
-    private var lastDetectedPackage: String? = null
+    private val homePackage by lazy {
+        packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+            PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+    }
+    private var observedPackage: String? = null
+    private var observedAt = 0L
+    private fun observe(pkg: String?): String? {
+        observedAt = android.os.SystemClock.elapsedRealtime()
+        observedPackage = ForegroundTarget.eligible(pkg,homePackage)
+        return observedPackage
+    }
     private var lastUseNextLine: Boolean? = null
     private var lastRecordingState: Boolean? = null
     private var lastForegroundPkgForAssistive: String? = null
 
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var choreoDetectorJob: Job? = null
+    @Volatile private var choreoAt = 0L
     @Volatile private var choreoForegroundPkg: String? = null
 
     // Choreographer for frame timing
@@ -180,6 +206,11 @@ class FpsOverlayService : Service() {
     private var showSocName = true
     private var useRoot = false
 
+    private var heavyMetricsPerCore = false // <-- ADD
+    private var heavyMetricsGpuClock = false // <-- ADD
+    private var perCoreLoads = IntArray(8) { 0 } // <-- ADD
+    private var gpuClockMhz = 0 // <-- ADD
+
     data class RamSample(
         val availBytes: Long = 0L,
         val usedBytes: Long = 0L,
@@ -204,6 +235,18 @@ class FpsOverlayService : Service() {
     private var cpuTemp: Float = 0f
     private var gpuTemp: Float = 0f
     private var socThermalMonitor: SocThermalMonitor? = null
+
+    // --- VARIABLES FOR CPU/GPU LOAD ---
+    private var cpuLoad = -1
+    private fun cpuLoadText() = if (cpuLoad >= 0) "$cpuLoad%" else "N/A"
+    private fun gpuLoadText() = when {
+        gpuLoad < 0 -> "N/A"
+        gpuLoadSample == com.rdevzph.fpsmeter.util.GpuMeasurement.WORK_ESTIMATE -> "UID work ~$gpuLoad%"
+        else -> "$gpuLoad%"
+    }
+    private var gpuLoad = -1
+    private var gpuLoadSample = -1
+    private var hardwareLoadJob: Job? = null
 
     private fun getAppNameForPackage(pkg: String): String {
         return try {
@@ -233,14 +276,11 @@ class FpsOverlayService : Service() {
                 }
 
                 // In-memory FPS recording integration
-                val fgPkg = choreoForegroundPkg ?: FpsAccessibilityService.currentForegroundPackage
-                if (fgPkg != null && fgPkg != packageName) {
-                    lastDetectedPackage = fgPkg
-                }
-                val samplePkg = fgPkg ?: lastDetectedPackage ?: FpsRecordingManager.getActivePackage()
+                val samplePkg = observe(choreoForegroundPkg?.takeIf { android.os.SystemClock.elapsedRealtime() - choreoAt in 0..2500 })
                 val appName = samplePkg?.let { getAppNameForPackage(it) }
                 val batTemp = batteryMonitor?.getTemperature() ?: 0f
                 val batWatts = batteryMonitor?.getPowerWatts() ?: 0f
+                FpsRecordingManager.setSessionMeta(detectedGraphicsApi.name, surfaceFlingerFpsMonitor?.isApiAssumed() ?: false, DeviceHardwareHelper.getGpuSourceName(), DeviceHardwareHelper.getCoreClusters())
                 FpsRecordingManager.onFpsSample(
                     this@FpsOverlayService,
                     samplePkg,
@@ -249,13 +289,17 @@ class FpsOverlayService : Service() {
                     batTemp,
                     batWatts,
                     cpuTemp = cpuTemp,
-                    gpuTemp = gpuTemp
+                    gpuTemp = gpuTemp, cpuLoad = cpuLoad, gpuLoad = gpuLoadSample,
+                    worstFrameMs = surfaceFlingerFpsMonitor?.getLastWorstFrameMs() ?: 0,
+                    framesOver40 = surfaceFlingerFpsMonitor?.getLastFramesOver40() ?: 0,
+                    coreLoads = perCoreLoads,
+                    gpuClockMhz = gpuClockMhz
                 )
 
                 val recActive = FpsRecordingManager.isRecordingActive()
-                if (recActive != lastRecordingState || fgPkg != lastForegroundPkgForAssistive) {
+                if (recActive != lastRecordingState || samplePkg != lastForegroundPkgForAssistive) {
                     lastRecordingState = recActive
-                    lastForegroundPkgForAssistive = fgPkg
+                    lastForegroundPkgForAssistive = samplePkg
                     floatingToggleButton?.updateState()
                 }
             }
@@ -308,6 +352,8 @@ class FpsOverlayService : Service() {
         overlayStyle = saved.overlayStyle
         showSocName = saved.showSocName
         useRoot = saved.useRoot
+        heavyMetricsPerCore = saved.heavyMetricsPerCore // <-- ADD
+        heavyMetricsGpuClock = saved.heavyMetricsGpuClock // <-- ADD
         if (useRoot && !com.rdevzph.fpsmeter.util.ShellHelper.isRootGranted.value) {
             serviceScope.launch(Dispatchers.IO) {
                 com.rdevzph.fpsmeter.util.ShellHelper.checkOrRequestRootAccess(requestPrompt = false)
@@ -322,6 +368,7 @@ class FpsOverlayService : Service() {
         }
         updateRamMonitoring()
         updateSocThermalMonitoring()
+        startHardwareLoadMonitoring()
 
         FpsTileService.updateTile(this)
     }
@@ -340,39 +387,33 @@ class FpsOverlayService : Service() {
 
         intent?.let { applySettings(it) }
 
-        if (!::overlayView.isInitialized) {
-            startForeground(NOTIF_ID, buildNotification())
-            createOverlayView()
-            startMeasuring()
-        } else {
-            updateOverlayAppearance()
-        }
+        try {
+            if (!android.provider.Settings.canDrawOverlays(this)) throw SecurityException("Overlay access revoked")
+            if (!::overlayView.isInitialized) {
+                startForeground(NOTIF_ID, buildNotification())
+                createOverlayView()
+                startMeasuring()
+            } else {
+                updateOverlayAppearance()
+            }
 
-        syncFloatingToggleButton()
+            syncFloatingToggleButton()
+        } catch (failure: RuntimeException) {
+            if (failure !is SecurityException && failure !is IllegalStateException &&
+                failure !is WindowManager.BadTokenException && failure !is WindowManager.InvalidDisplayException) throw failure
+            stop(this)
+            Toast.makeText(this, "Overlay unavailable. Check display and overlay permission.", Toast.LENGTH_LONG).show()
+            return START_NOT_STICKY
+        }
         FpsTileService.updateTile(this)
 
         return START_STICKY
     }
 
-    private fun getActiveGamePackage(): String? {
-        val recorded = FpsRecordingManager.getActivePackage()
-        if (recorded != null) return recorded
-        val lastRec = FpsRecordingManager.getLastRecordedPackage()
-        if (lastRec != null && lastRec != packageName) return lastRec
-        val sfPkg = surfaceFlingerFpsMonitor?.getCurrentForegroundPackage()
-        if (sfPkg != null && sfPkg != packageName) return sfPkg
-        val choreoPkg = choreoForegroundPkg
-        if (choreoPkg != null && choreoPkg != packageName) return choreoPkg
-        val accPkg = FpsAccessibilityService.currentForegroundPackage
-        if (accPkg != null && accPkg != packageName) return accPkg
-        return lastDetectedPackage?.takeIf { it != packageName }
-    }
+    private fun getActiveGamePackage(): String? =
+        observedPackage?.takeIf { android.os.SystemClock.elapsedRealtime() - observedAt in 0..2500 }
 
     private fun getActiveGameName(): String {
-        val recordedName = FpsRecordingManager.getActiveAppName()
-        if (recordedName.isNotEmpty()) return recordedName
-        val lastRecName = FpsRecordingManager.getLastRecordedAppName()
-        if (lastRecName.isNotEmpty()) return lastRecName
         val pkg = getActiveGamePackage() ?: return getString(R.string.no_active_game)
         return getAppNameForPackage(pkg)
     }
@@ -396,7 +437,6 @@ class FpsOverlayService : Service() {
             Toast.makeText(this, getString(R.string.recording_not_enabled_for, appName), Toast.LENGTH_SHORT).show()
             return false
         }
-        lastDetectedPackage = pkg
         val started = FpsRecordingManager.startRecording(this, pkg, appName)
         if (started) {
             Toast.makeText(this, getString(R.string.recording_fps_for, appName), Toast.LENGTH_SHORT).show()
@@ -420,6 +460,11 @@ class FpsOverlayService : Service() {
         floatingToggleButton?.updateState()
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        floatingToggleButton?.resize()
+    }
+
     private fun syncFloatingToggleButton() {
         if (floatingToggleEnabled) {
             if (floatingToggleButton == null) {
@@ -430,6 +475,13 @@ class FpsOverlayService : Service() {
                     onStopRecording = { stopRecordingActiveGame() },
                     isRecordingActive = { FpsRecordingManager.isRecordingActive() },
                     isOverlayVisible = { isOverlayVisible },
+                    verifyTarget = { expected, callback ->
+                        serviceScope.launch {
+                            val current = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { getChoreoForegroundPackage() }.getOrNull() }
+                            callback(expected == current && expected == getActiveGamePackage())
+                        }
+                    },
+                    getActivePackage = { getActiveGamePackage() },
                     getActiveGameName = { getActiveGameName() },
                     isGameRecordingConfigured = { isGameRecordingConfigured() },
                     onReturnToApp = { returnToApp() },
@@ -682,12 +734,12 @@ class FpsOverlayService : Service() {
                 overlayView.alpha = 1.0f
                 val shadowAlpha = (255 * overlayAlpha.coerceIn(0.1f, 1.0f)).roundToInt()
                 overlayView.setShadowLayer(2f, 0f, 0f, Color.argb(shadowAlpha, 0, 0, 0))
-                
+
                 layoutParams.gravity = overlayGravity
                 layoutParams.x = posX
                 layoutParams.y = posY
                 windowManager.updateViewLayout(overlayView, layoutParams)
-                
+
                 updateOverlayText()
             }
         }
@@ -748,7 +800,7 @@ class FpsOverlayService : Service() {
         if (!::overlayView.isInitialized) return
         val fps = currentFps
         val fpsValueColor = if (textColor == OverlaySettings.AUTO_COLOR) {
-             when {
+            when {
                 fps >= 60 -> Color.GREEN
                 fps >= 45 -> Color.YELLOW
                 fps >= 30 -> Color.rgb(255, 165, 0)
@@ -788,8 +840,6 @@ class FpsOverlayService : Service() {
                 (if (hasSwap) 1 else 0)
 
         val hasThermals = hasCpu || hasGpu || hasSoc || hasBatt || hasBattLevel || hasBattPower
-        // Wrap thermals to next line if more than 3 extra overlays are enabled (> 3) OR if RAM overlay is also enabled and thermals are present
-        // If singleLineOverlay is enabled, keep all metrics on a single horizontal line.
         val useNextLine = !singleLineOverlay && ((extraOverlayCount > 3 && hasThermals) || (hasRam && hasThermals) || (hasSwap && hasThermals))
         val isMultiLine = !singleLineOverlay && (useNextLine || hasRam || hasSwap)
 
@@ -860,7 +910,7 @@ class FpsOverlayService : Service() {
                 ssb.append(socModel, colorSoc, StyleSpan(Typeface.BOLD))
             }
 
-            // 2. GPU row (only if GPU temp enabled)
+            // 2. GPU row
             if (hasGpu) {
                 newLine()
                 val gpuTempStr = if (gpuTemp > 0f) {
@@ -868,10 +918,12 @@ class FpsOverlayService : Service() {
                 } else {
                     if (singleLineOverlay) "--°C" else "-- °C"
                 }
-                appendRow("GPU", colorGpu, listOf(gpuTempStr to colorVal))
+                val gpuCells = mutableListOf(gpuTempStr to colorVal)
+                gpuCells.add((gpuLoadText()) to colorVal) // <--- UPDATED LOAD
+                appendRow("GPU", colorGpu, gpuCells)
             }
 
-            // 3. CPU row (only if CPU temp enabled)
+            // 3. CPU row
             if (hasCpu) {
                 newLine()
                 val cpuTempStr = if (cpuTemp > 0f) {
@@ -884,10 +936,11 @@ class FpsOverlayService : Service() {
                     val freqStr = if (singleLineOverlay) "${cpuFreq}MHz" else "$cpuFreq MHz"
                     cpuCells.add(freqStr to colorVal)
                 }
+                cpuCells.add(cpuLoadText() to colorVal) // <--- ADDED LOAD
                 appendRow("CPU", colorCpu, cpuCells)
             }
 
-            // 4. SoC Temp row (only if SoC temp enabled)
+            // 4. SoC Temp row
             if (hasSoc) {
                 newLine()
                 val socTempStr = if (socTemp > 0f) {
@@ -898,7 +951,7 @@ class FpsOverlayService : Service() {
                 appendRow("SOC", colorSocTag, listOf(socTempStr to colorVal))
             }
 
-            // 5. BAT row (only if battery temp, level, or power enabled)
+            // 5. BAT row
             if (hasBatt || hasBattLevel || hasBattPower) {
                 newLine()
                 val batCells = mutableListOf<Pair<String, Int>>()
@@ -923,7 +976,7 @@ class FpsOverlayService : Service() {
                 appendRow("BAT", colorBat, batCells)
             }
 
-            // 6. RAM row (only if RAM overlay enabled)
+            // 6. RAM row
             if (hasRam) {
                 val availStr = if (lastRamSample.totalBytes > 0L) {
                     "${formatRamValue(lastRamSample.availBytes, ramUnit)} (${lastRamSample.availPercent}%)"
@@ -947,10 +1000,7 @@ class FpsOverlayService : Service() {
                     }
                 } else {
                     if (showAvailableRam && showUsedRam) {
-                        // Line 1: appendRow handles exact alignment to standardHeaderWidth
                         appendRow("RAM", colorRam, listOf(availStr to colorVal))
-
-                        // Line 2: \n + SpaceSpan(standardHeaderWidth) + usedStr
                         ssb.append("\n")
                         val indentStart = ssb.length
                         ssb.append(" ")
@@ -964,7 +1014,7 @@ class FpsOverlayService : Service() {
                 }
             }
 
-            // 7. SWP row (only if SWAP enabled)
+            // 7. SWP row
             if (hasSwap) {
                 val swapStr = if (lastSwapSample.totalBytes > 0L) {
                     "${formatRamValue(lastSwapSample.usedBytes, ramUnit)} (${lastSwapSample.usedPercent}%)"
@@ -975,7 +1025,7 @@ class FpsOverlayService : Service() {
                 appendRow("SWP", colorSwap, listOf(swapStr to colorVal))
             }
 
-            // 8. FPS row (only shown if showFps)
+            // 8. FPS row
             if (showFps) {
                 newLine()
                 val fpsStr = "$fps FPS"
@@ -1025,22 +1075,19 @@ class FpsOverlayService : Service() {
         }
 
         if (showFps) {
-            // === Performance Group (FPS, Graphics API, Frame Time) ===
             ssb.append("FPS ", labelColor, StyleSpan(Typeface.BOLD))
             ssb.append("$fps", fpsValueColor, StyleSpan(Typeface.BOLD))
 
-            // Graphics API tag (when using SurfaceFlinger provider and option enabled)
             if (hasApi) {
                 val apiColor = if (detectedGraphicsApi == GraphicsApi.VULKAN) {
-                    Color.parseColor("#FF5722") // Distinct orange for Vulkan
+                    Color.parseColor("#FF5722")
                 } else {
-                    Color.parseColor("#2196F3") // Blue for OpenGL ES
+                    Color.parseColor("#2196F3")
                 }
                 ssb.append("  |  ", Color.GRAY)
                 ssb.append(detectedGraphicsApi.shortLabel, apiColor, StyleSpan(Typeface.BOLD))
             }
 
-            // MS segment
             if (hasMs) {
                 ssb.append("  |  ", Color.GRAY)
                 ssb.append("MS ", labelColor, StyleSpan(Typeface.BOLD))
@@ -1048,7 +1095,6 @@ class FpsOverlayService : Service() {
             }
         }
 
-        // === Hardware / Thermals Group (CPU, GPU, SoC, Battery) ===
         if (hasThermals) {
             if (showFps && useNextLine) {
                 ssb.append("\n")
@@ -1065,11 +1111,14 @@ class FpsOverlayService : Service() {
             }
 
             if (hasCpu) {
-                val cpuDisplay = if (cpuTemp > 0f) "${cpuTemp}°C" else "--°C"
+                // --- ADDED CPU LOAD HERE ---
+                val cpuDisplay = if (cpuTemp > 0f) "${cpuTemp}°C ${cpuLoadText()}" else "--°C"
                 appendThermal("CPU", cpuDisplay)
             }
             if (hasGpu) {
-                val gpuDisplay = if (gpuTemp > 0f) "${gpuTemp}°C" else "--°C"
+                // --- UPDATED GPU LOAD HERE ---
+                val loadText = gpuLoadText()
+                val gpuDisplay = if (gpuTemp > 0f) "${gpuTemp}°C $loadText" else "--°C"
                 appendThermal("GPU", gpuDisplay)
             }
             if (hasSoc) {
@@ -1097,7 +1146,6 @@ class FpsOverlayService : Service() {
             }
         }
 
-        // === Memory Group (RAM) ===
         if (hasRam) {
             if (ssb.isNotEmpty()) {
                 if (singleLineOverlay) {
@@ -1146,7 +1194,6 @@ class FpsOverlayService : Service() {
             }
         }
 
-        // === Swap Group (SWP) ===
         if (hasSwap) {
             if (ssb.isNotEmpty()) {
                 if (singleLineOverlay) {
@@ -1224,7 +1271,7 @@ class FpsOverlayService : Service() {
                 if (isOverlayVisible) {
                     updateOverlayText()
                 }
-                delay(1000L)
+                delay(200L)
             }
         }
     }
@@ -1259,7 +1306,6 @@ class FpsOverlayService : Service() {
             }
         }
 
-        // Default or fallback: Choreographer
         stopSurfaceFlingerMeasuring()
         startChoreographerMeasuring()
     }
@@ -1288,11 +1334,11 @@ class FpsOverlayService : Service() {
             while (isActive) {
                 try {
                     val pkg = getChoreoForegroundPackage()
-                    choreoForegroundPkg = pkg
+                    if (isActive) { choreoForegroundPkg = pkg; choreoAt = android.os.SystemClock.elapsedRealtime() }
                 } catch (e: CancellationException) {
                     break
                 } catch (e: Exception) {
-                    // Ignore
+                    if (isActive) choreoForegroundPkg = null
                 }
                 delay(1000L)
             }
@@ -1303,6 +1349,7 @@ class FpsOverlayService : Service() {
         choreoDetectorJob?.cancel()
         choreoDetectorJob = null
         choreoForegroundPkg = null
+        observe(null)
     }
 
     private fun isPrivilegedAvailable(): Boolean {
@@ -1315,31 +1362,11 @@ class FpsOverlayService : Service() {
     }
 
     private fun getChoreoForegroundPackage(): String? {
-        if (isPrivilegedAvailable()) {
-            val windowOutput = runPrivilegedShellCommand("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'")
-            for (line in windowOutput.lines()) {
-                val match = Regex("(?:mCurrentFocus|mFocusedApp)=.*?([a-zA-Z0-9._]+)/[a-zA-Z0-9._]+").find(line)
-                if (match != null) {
-                    val pkg = match.groupValues[1]
-                    if (pkg != packageName) {
-                        return pkg
-                    }
-                }
-            }
-
-            val actOutput = runPrivilegedShellCommand("dumpsys activity activities | grep -E 'mResumedActivity|ResumedActivity'")
-            for (line in actOutput.lines()) {
-                val match = Regex("([a-zA-Z0-9._]+)/[a-zA-Z0-9._]+").find(line)
-                if (match != null) {
-                    val pkg = match.groupValues[1]
-                    if (pkg != packageName) {
-                        return pkg
-                    }
-                }
-            }
-        }
-
-        return FpsAccessibilityService.currentForegroundPackage
+        if (!isPrivilegedAvailable()) return FpsAccessibilityService.currentForegroundPackage
+        return ForegroundTarget.eligible(ForegroundTarget.resolve(
+            runPrivilegedShellCommand("dumpsys window | grep mCurrentFocus")) {
+            runPrivilegedShellCommand("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity'")
+        }, homePackage)
     }
 
     private fun runPrivilegedShellCommand(command: String): String {
@@ -1349,6 +1376,7 @@ class FpsOverlayService : Service() {
     private fun startSurfaceFlingerMeasuring() {
         if (surfaceFlingerFpsMonitor == null) {
             surfaceFlingerFpsMonitor = SurfaceFlingerFpsMonitor(
+                homePackage = homePackage,
                 method = surfaceFlingerMethod,
                 useRoot = useRoot,
                 onFpsUpdate = { fps, _, api, _, fgPkg ->
@@ -1358,15 +1386,11 @@ class FpsOverlayService : Service() {
                         updateOverlayText()
                     }
 
-                    // In-memory FPS recording integration
-                    val activePkg = fgPkg ?: FpsAccessibilityService.currentForegroundPackage
-                    if (activePkg != null && activePkg != packageName) {
-                        lastDetectedPackage = activePkg
-                    }
-                    val samplePkg = activePkg ?: lastDetectedPackage ?: FpsRecordingManager.getActivePackage()
+                    val samplePkg = observe(fgPkg)
                     val appName = samplePkg?.let { getAppNameForPackage(it) }
                     val batTemp = batteryMonitor?.getTemperature() ?: 0f
                     val batWatts = batteryMonitor?.getPowerWatts() ?: 0f
+                    FpsRecordingManager.setSessionMeta(detectedGraphicsApi.name, surfaceFlingerFpsMonitor?.isApiAssumed() ?: false, DeviceHardwareHelper.getGpuSourceName(), DeviceHardwareHelper.getCoreClusters())
                     FpsRecordingManager.onFpsSample(
                         this@FpsOverlayService,
                         samplePkg,
@@ -1375,13 +1399,17 @@ class FpsOverlayService : Service() {
                         batTemp,
                         batWatts,
                         cpuTemp = cpuTemp,
-                        gpuTemp = gpuTemp
+                        gpuTemp = gpuTemp, cpuLoad = cpuLoad, gpuLoad = gpuLoadSample,
+                    worstFrameMs = surfaceFlingerFpsMonitor?.getLastWorstFrameMs() ?: 0,
+                    framesOver40 = surfaceFlingerFpsMonitor?.getLastFramesOver40() ?: 0,
+                    coreLoads = perCoreLoads,
+                    gpuClockMhz = gpuClockMhz
                     )
 
                     val recActive = FpsRecordingManager.isRecordingActive()
-                    if (recActive != lastRecordingState || activePkg != lastForegroundPkgForAssistive) {
+                    if (recActive != lastRecordingState || samplePkg != lastForegroundPkgForAssistive) {
                         lastRecordingState = recActive
-                        lastForegroundPkgForAssistive = activePkg
+                        lastForegroundPkgForAssistive = samplePkg
                         floatingToggleButton?.updateState()
                     }
                 },
@@ -1400,6 +1428,7 @@ class FpsOverlayService : Service() {
     private fun stopSurfaceFlingerMeasuring() {
         surfaceFlingerFpsMonitor?.stop()
         surfaceFlingerFpsMonitor = null
+        observe(null)
         detectedGraphicsApi = GraphicsApi.UNKNOWN
     }
 
@@ -1412,7 +1441,8 @@ class FpsOverlayService : Service() {
                     onSnapshotUpdate = { snapshot ->
                         socTemp = snapshot.soc ?: 0f
                         cpuTemp = snapshot.cpu ?: 0f
-                        gpuTemp = snapshot.gpu ?: 0f
+                        // We still take gpuTemp from here if available, but the hardware loop also updates it
+                        gpuTemp = snapshot.gpu ?: gpuTemp
                         if (isOverlayVisible) {
                             updateOverlayText()
                         }
@@ -1437,6 +1467,59 @@ class FpsOverlayService : Service() {
             gpuTemp = 0f
             if (isOverlayVisible) {
                 updateOverlayText()
+            }
+        }
+    }
+
+    // --- MONITORING FUNCTION FOR CPU/GPU LOAD ---
+    // Only does any work while a CPU/GPU row is visible or a session is recording.
+    private fun needHardwareLoad(): Boolean {
+        return (isOverlayVisible && (showCpuTemp || showGpuTemp)) ||
+                FpsRecordingManager.isRecordingActive()
+    }
+
+    private fun startHardwareLoadMonitoring() {
+        hardwareLoadJob?.cancel()
+        hardwareLoadJob = serviceScope.launch(Dispatchers.IO) {
+            var wasActive = false
+            while (isActive) {
+                if (!needHardwareLoad()) {
+                    wasActive = false
+                    withContext(Dispatchers.Main) { cpuLoad = -1; perCoreLoads = IntArray(0); gpuLoad = -1; gpuLoadSample = -1 }
+                    delay(1000L)
+                    continue
+                }
+                if (!wasActive) {
+                    DeviceHardwareHelper.resetLoadBaselines()
+                    wasActive = true
+                }
+                val startedAt = android.os.SystemClock.elapsedRealtime()
+
+                // Heavy metrics only while a session is recording. The switches are read fresh
+                // each cycle, so flipping them takes effect without restarting the overlay.
+                val heavy = OverlaySettings.load(this@FpsOverlayService)
+                val recording = FpsRecordingManager.isRecordingActive()
+                val wantCores = recording && heavy.heavyMetricsPerCore
+                val wantClock = recording && heavy.heavyMetricsGpuClock
+
+                val cpu = DeviceHardwareHelper.getCpuLoads(wantCores)
+                val gLoad = DeviceHardwareHelper.getGpuLoadReading()
+                val clock = if (wantClock) DeviceHardwareHelper.getGpuClockMhz() else -1
+
+                withContext(Dispatchers.Main) {
+                    cpuLoad = cpu.total
+                    gpuLoad = gLoad.display
+                    gpuLoadSample = gLoad.sample
+                    perCoreLoads = cpu.cores
+                    gpuClockMhz = clock
+                    if (isOverlayVisible) {
+                        updateOverlayText()
+                    }
+                }
+
+                // Aim for one reading per second, however long the sampling took
+                val spent = android.os.SystemClock.elapsedRealtime() - startedAt
+                delay((1000L - spent).coerceAtLeast(100L))
             }
         }
     }
@@ -1530,7 +1613,7 @@ class FpsOverlayService : Service() {
                                 updateOverlayText()
                             }
                         }
-                        delay(2000L)
+                        delay(1000L)
                     }
                 }
             }
@@ -1623,7 +1706,6 @@ class FpsOverlayService : Service() {
                         isDragging = true
                     }
                     if (isDragging) {
-                        // Update internal position so manual drag is remembered
                         layoutParams.x = initX + dx
                         layoutParams.y = initY + dy
                         posX = layoutParams.x
@@ -1634,7 +1716,6 @@ class FpsOverlayService : Service() {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (isDragging) {
-                        // Save the updated position to SharedPreferences
                         val saved = OverlaySettings.load(this@FpsOverlayService)
                         val updated = saved.copy(posX = posX, posY = posY)
                         OverlaySettings.save(this@FpsOverlayService, updated)
@@ -1669,6 +1750,11 @@ class FpsOverlayService : Service() {
         socThermalMonitor = null
         ramMonitorJob?.cancel()
         ramMonitorJob = null
+
+        // --- CLEANUP FOR LOAD MONITORING ---
+        hardwareLoadJob?.cancel()
+        hardwareLoadJob = null
+
         FpsRecordingManager.endCurrentSession(this)
         batteryMonitor?.stop()
         batteryMonitor = null
