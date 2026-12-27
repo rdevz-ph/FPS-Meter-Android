@@ -147,6 +147,43 @@ class UpdateCheckerTest {
     }
 
     @Test
+    fun parseLatestEntryFromAtom_picksNewestUpdatedEntryWhenPrereleaseIsListedAfterStable() {
+        val atom = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <entry>
+                <id>tag:github.com,2008:Repository/1214161423/v4.8</id>
+                <updated>2026-12-27T17:30:52Z</updated>
+                <link rel="alternate" type="text/html" href="https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.8"/>
+                <title>FPS Meter v4.8</title>
+              </entry>
+              <entry>
+                <id>tag:github.com,2008:Repository/1214161423/v4.8-dev</id>
+                <updated>2026-12-27T19:58:53Z</updated>
+                <link rel="alternate" type="text/html" href="https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.8-dev"/>
+                <title>FPS Meter v4.8-dev</title>
+                <content type="html">&lt;a href="https://github.com/rdevz-ph/FPS-Meter-Android/commit/7f5cf0c1234567890abcdef1234567890abcdef1"&gt;7f5cf0c&lt;/a&gt;</content>
+              </entry>
+            </feed>
+        """.trimIndent()
+
+        val info = UpdateChecker.parseLatestEntryFromAtom(atom)
+        assertNotNull(info)
+        assertEquals("v4.8-dev", info!!.tagName)
+        assertTrue(info.isPrerelease)
+        assertEquals("7f5cf0c1234567890abcdef1234567890abcdef1", info.commitSha)
+        assertTrue(
+            UpdateChecker.isUpdateAvailableForChannel(
+                currentVersion = "4.8",
+                currentTag = "v4.8",
+                currentCommit = "",
+                latest = info,
+                channel = UpdateChannel.DEV
+            )
+        )
+    }
+
+    @Test
     fun parseLatestEntryFromAtom_invalidXml_returnsNull() {
         assertNull(UpdateChecker.parseLatestEntryFromAtom("not xml"))
         assertNull(UpdateChecker.parseReleaseFromTagUrl("https://github.com/rdevz-ph/FPS-Meter-Android/releases"))

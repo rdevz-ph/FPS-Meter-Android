@@ -294,30 +294,46 @@ object UpdateChecker {
     )
 
     internal fun parseLatestEntryFromAtom(xml: String): GitHubReleaseInfo? {
-        val entryMatch = Regex("<entry\\b[^>]*>([\\s\\S]*?)</entry>").find(xml) ?: return null
-        val entryBody = entryMatch.groupValues[1]
+        val entryRegex = Regex("<entry\\b[^>]*>([\\s\\S]*?)</entry>")
+        val linkRegex = Regex("<link\\b[^>]*href=[\"']([^\"']+/releases/tag/[^\"']+)[\"'][^>]*/?>")
+        val titleRegex = Regex("<title[^>]*>([\\s\\S]*?)</title>")
+        val commitRegex = Regex("/commit/([0-9a-fA-F]{7,40})")
+        val updatedRegex = Regex("<updated[^>]*>([^<]+)</updated>")
 
-        val linkMatch = Regex("<link\\b[^>]*href=[\"']([^\"']+/releases/tag/[^\"']+)[\"'][^>]*/?>").find(entryBody)
-            ?: return null
-        val href = linkMatch.groupValues[1].trim()
+        var bestRelease: GitHubReleaseInfo? = null
+        var bestUpdatedIso: String? = null
 
-        val titleMatch = Regex("<title[^>]*>([\\s\\S]*?)</title>").find(entryBody)
-        val title = titleMatch?.groupValues?.getOrNull(1)?.trim()
+        for (match in entryRegex.findAll(xml)) {
+            val entryBody = match.groupValues[1]
+            val href = linkRegex.find(entryBody)?.groupValues?.getOrNull(1)?.trim() ?: continue
+            val title = titleRegex.find(entryBody)?.groupValues?.getOrNull(1)?.trim()
+            val commitSha = commitRegex.find(entryBody)?.groupValues?.getOrNull(1)?.lowercase()
+            val updatedIso = updatedRegex.find(entryBody)?.groupValues?.getOrNull(1)?.trim()
+            val meta = parseEntryMetadata(entryBody)
 
-        // Extract commit SHA embedded by prerelease.yml (e.g. .../commit/<sha>)
-        val commitMatch = Regex("/commit/([0-9a-fA-F]{7,40})").find(entryBody)
-        val commitSha = commitMatch?.groupValues?.getOrNull(1)?.lowercase()
+            val candidate = parseReleaseFromTagUrl(
+                href,
+                title = title,
+                commitSha = commitSha,
+                publishedAt = meta.publishedAt,
+                whatsChanged = meta.whatsChanged,
+                knownIssues = meta.knownIssues
+            ) ?: continue
 
-        val meta = parseEntryMetadata(entryBody)
+            val isNewer = when {
+                bestRelease == null -> true
+                !updatedIso.isNullOrEmpty() && !bestUpdatedIso.isNullOrEmpty() -> updatedIso > bestUpdatedIso
+                !updatedIso.isNullOrEmpty() && bestUpdatedIso.isNullOrEmpty() -> true
+                else -> false
+            }
 
-        return parseReleaseFromTagUrl(
-            href,
-            title = title,
-            commitSha = commitSha,
-            publishedAt = meta.publishedAt,
-            whatsChanged = meta.whatsChanged,
-            knownIssues = meta.knownIssues
-        )
+            if (isNewer) {
+                bestRelease = candidate
+                bestUpdatedIso = updatedIso
+            }
+        }
+
+        return bestRelease
     }
 
     internal fun findEntryMetadataInAtom(xml: String, tagName: String): AtomEntryMetadata? {
