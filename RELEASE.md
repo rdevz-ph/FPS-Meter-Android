@@ -1,37 +1,13 @@
-# FPS Meter Android v4.7
+# FPS Meter Android v4.8
 
 ### What's Changed
-- Added an in-app Check for Updates feature with Stable and Dev update channels, automatic update checks on launch, update notifications, and a scrollable release notes dialog (What's Changed and Known Issues) with a direct APK download button (GitHub builds only; F-Droid builds remain offline with no internet permission).
-- Added Check Logs in Device Diagnostics to view the app's own system logs directly from Android's log buffer with search, level filters, copy, clear, and `.txt` file export.
-- Added a CPU Clock (MHz) toggle in Display Elements to show or hide live CPU frequency on both the Default Pill and MSI Afterburner (RTSS) overlays, with 1-second caching to keep readings steady.
+- Grouped Overlay Settings into three pill tabs (FPS, Metrics, and Style) to reduce vertical scrolling when adjusting settings (there are too many overlay settings now, so grouping them into tabs makes them easier to manage).
+- Added App Only (default) and All Logs filter buttons in System Logs so you can view FPS Meter's own status logs without system noise, and promoted key status logs to Info level so they stay visible on devices that hide debug logs.
 
 ### Known Issues
 - None. You tell me :)
 
 For the complete release history, see [CHANGELOG.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/CHANGELOG.md). For known Android system behaviors and limitations, see [KNOWN_ISSUES_AND_LIMITATIONS.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/KNOWN_ISSUES_AND_LIMITATIONS.md).
-
-### Features
-- Choice between Choreographer and SurfaceFlinger FPS measurement providers
-- Automatic Graphics API detection (Vulkan and OpenGL ES)
-- Two overlay styles: default compact pill and multi-row MSI Afterburner Style (RTSS) telemetry layout
-- Samsung-style pill-shaped overlay with cyan labels and white values
-- Real-time FPS, frame time (MS), RAM usage, battery power (watts and current), and multi-metric temperature monitoring (CPU, GPU, optional NPU, SoC, and Battery)
-- Live CPU and GPU load percentage monitoring
-- Adaptive layout dynamically scaling across lines, with a single-line mode option for tablets and landscape gaming
-- Dynamic FPS color coding (green, yellow, orange, red) based on performance thresholds
-- In-memory per-game FPS session recording with dedicated History screen
-- Interactive floating assistive bubble with in-game quick control menu, dismiss action, and adjustable bubble opacity
-- Six preset positions (top/bottom left/center/right) with manual drag support
-- Light and dark mode themes
-- Multi-language support (English and Simplified Chinese) with in-app language switcher
-- Adjustable text size and overlay opacity
-- Optional Root Mode and Shizuku integration for one-tap permission grant, SurfaceFlinger game FPS, and hardware thermal monitoring
-- Quick Settings status bar tile and automated game detection via Accessibility Service
-
-### Requirements
-- Android 8.0+ (API 26)
-- Overlay Permission (SYSTEM_ALERT_WINDOW)
-- Shizuku or Root (optional, required for SurfaceFlinger real game FPS and SoC temperature monitoring)
 
 ### Installation & Setup Guides
 Download the APK from the assets below and enable the "Display over other apps" permission when prompted.

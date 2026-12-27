@@ -4,6 +4,16 @@ All notable changes to the FPS Meter project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v4.8] - 2026-12-28
+
+### Added
+- Added App Only (default) and All Logs filter buttons in System Logs so you can view FPS Meter's own status logs without system noise, and promoted key status logs to Info level so they stay visible on devices that hide debug logs.
+
+### Changed
+- Grouped Overlay Settings into three pill tabs (FPS, Metrics, and Style) to reduce vertical scrolling when adjusting settings (there are too many overlay settings now, so grouping them into tabs makes them easier to manage).
+
+---
+
 ## [v4.7] - 2026-12-26
 
 ### Added
@@ -493,6 +503,7 @@ Requested in [#47](https://github.com/rdevz-ph/FPS-Meter-Android/issues/47).
 
 ---
 
+[v4.8]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.8
 [v4.7]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.7
 [v4.6]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.6
 [v4.5]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.5

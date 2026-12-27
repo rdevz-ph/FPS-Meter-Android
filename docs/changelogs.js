@@ -1,5 +1,9 @@
 // External changelogs data source (preserves index.html cleanliness and file:// offline support)
-window.CHANGELOGS_TEXT = `## Version 4.7 | Latest Release | December 26, 2026
+window.CHANGELOGS_TEXT = `## Version 4.8 | Latest Release | December 28, 2026
+- Grouped Overlay Settings into three pill tabs (FPS, Metrics, and Style) to reduce vertical scrolling when adjusting settings (there are too many overlay settings now, so grouping them into tabs makes them easier to manage).
+- Added App Only (default) and All Logs filter buttons in System Logs so you can view FPS Meter's own status logs without system noise, and promoted key status logs to Info level so they stay visible on devices that hide debug logs.
+
+## Version 4.7 | December 26, 2026
 - Added an in-app Check for Updates feature with Stable and Dev update channels, automatic update checks on launch, update notifications, and a scrollable release notes dialog with a direct APK download button (GitHub builds only; F-Droid builds remain offline).
 - Added Check Logs in Device Diagnostics to view the app's own system logs directly from Android's log buffer with search, level filters, copy, clear, and .txt export.
 - Added a CPU Clock (MHz) toggle in Display Elements to show or hide live CPU frequency on both the Default Pill and MSI Afterburner (RTSS) overlays, with 1-second caching for steady readings.

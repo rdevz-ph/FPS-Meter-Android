@@ -1,0 +1,2 @@
+- Grouped Overlay Settings into FPS, Metrics, and Style tabs to reduce scrolling.
+- Added App Only (default) and All Logs filter buttons in System Logs so you can view FPS Meter's own status logs without system noise.
