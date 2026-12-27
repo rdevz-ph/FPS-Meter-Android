@@ -23,6 +23,7 @@ object LocaleHelper {
     const val LANG_SYSTEM = "system"
     const val LANG_ENGLISH = "en"
     const val LANG_CHINESE = "zh"
+    const val LANG_FILIPINO = "fil"
 
     private const val PREFS_NAME = "locale_prefs"
     private const val KEY_LANGUAGE = "app_language"
@@ -47,6 +48,7 @@ object LocaleHelper {
         val lang = getLanguage(base)
         val locale = when (lang) {
             LANG_CHINESE -> Locale.SIMPLIFIED_CHINESE
+            LANG_FILIPINO -> Locale.forLanguageTag("fil")
             LANG_ENGLISH -> Locale.ENGLISH
             else -> return base
         }

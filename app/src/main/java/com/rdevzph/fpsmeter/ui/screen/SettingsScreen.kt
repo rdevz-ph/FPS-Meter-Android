@@ -282,7 +282,8 @@ fun SettingsScreen(
                     val languageOptions = listOf(
                         LocaleHelper.LANG_SYSTEM to R.string.language_system,
                         LocaleHelper.LANG_ENGLISH to R.string.language_english,
-                        LocaleHelper.LANG_CHINESE to R.string.language_chinese
+                        LocaleHelper.LANG_CHINESE to R.string.language_chinese,
+                        LocaleHelper.LANG_FILIPINO to R.string.language_filipino
                     )
                     languageOptions.forEach { (value, labelRes) ->
                         Row(
