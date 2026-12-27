@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <!-- Navigation tabs -->
+    <!-- Splash -->
+    <!-- Shizuku card -->
+    <!-- Root access card -->
+    <!-- Settings Root section -->
+    <!-- Overlay permission card -->
+    <!-- Overlay control card -->
+    <!-- Overlay settings panel -->
+    <!-- Info card -->
+    <!-- Developer card -->
+    <!-- Website & updates -->
+    <!-- Quick access card -->
+    <!-- Settings screen -->
+    <!-- Language -->
+    <!-- Device Diagnostics -->
+    <!-- Games screen -->
+    <!-- History screen -->
+    <!-- About dialog -->
+    <!-- Donation dialog -->
+    <!-- Crash screen -->
+    <!-- Overlay service / floating bubble / tile -->
+    <!-- Benchmark card -->
+    <!-- ViewModel status -->
+    <!-- Debug build warning dialog -->
+    <!-- Changelog BottomSheet -->
+    <!-- Game Analytics & Charts -->
+    <!-- Quick Setup Wizard -->
+    <!-- Metric Labels -->
+    <!-- Chart & Recording Settings -->
+    <!-- Live Update Checker (GitHub builds only) -->
+    <!-- System Logs Viewer -->
+</resources>
