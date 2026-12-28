@@ -18,40 +18,57 @@ KNOWN_REPORT_HEADERS = {
     "privileged access & operating mode",
     "permissions & services",
     "permissions & shizuku status",
+    "raw load readings",
     "raw thermal hal dump"
 }
+
+RAW_DUMP_LINE_PREFIXES = (
+    "Temperature{",
+    "CPU Stat:",
+    "Sysfs GPU Load:",
+    "GPU Work:",
+)
 
 def clean_body(body: str) -> str:
     # 1. Remove HTML comments
     body = re.sub(r'<!--[\s\S]*?-->', '', body)
     user_lines = []
-    
+    in_raw_text_block = False
+
     for line in body.splitlines():
         line_s = line.strip()
         if not line_s:
             continue
-            
-        # Ignore markdown code fences like ```, ```markdown, or ```text
-        if line_s.startswith("```"):
+
+        # Track nested ```text raw dump blocks (Raw Load Readings / Raw Thermal HAL Dump)
+        if line_s.startswith("```text"):
+            in_raw_text_block = True
             continue
-            
+        if line_s.startswith("```"):
+            if in_raw_text_block:
+                in_raw_text_block = False
+            continue
+
+        if in_raw_text_block:
+            continue
+
         # Ignore standard report section headers
         if line_s.startswith("#"):
             header_text = line_s.lstrip("#").strip().lower()
             if any(header_text == h or header_text.startswith(h) for h in KNOWN_REPORT_HEADERS):
                 continue
-                
+
         # Ignore diagnostic bullet points: e.g. - **App Version:** ...
         if line_s.startswith("- **") and ":**" in line_s:
             continue
-            
-        # Ignore raw thermal HAL dump entries: e.g. Temperature{...}
-        if line_s.startswith("Temperature{"):
+
+        # Ignore raw dump lines even if pasted outside a ```text fence
+        if line_s.startswith(RAW_DUMP_LINE_PREFIXES):
             continue
-            
+
         # Anything else is user-typed context
         user_lines.append(line_s)
-        
+
     return "\n".join(user_lines).strip()
 
 COMMENT_MSG = (
@@ -62,6 +79,9 @@ COMMENT_MSG = (
 def process_issue(issue_num: int, title: str, body: str, dry_run: bool = False):
     if not title.startswith("[Device Diagnostics]"):
         return
+
+    if not dry_run:
+        subprocess.run(["gh", "issue", "edit", str(issue_num), "--add-label", "diagnostics"], check=False)
 
     user_text = clean_body(body or "")
     if not user_text:
