@@ -4,6 +4,14 @@ All notable changes to the FPS Meter project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v4.9] - 2026-12-30
+
+### Added
+- Added a new Chart overlay style (Overlay Settings > Style > Chart) with a live rolling FPS history graph, optional hardware metrics below the chart, and a separate draggable circular CPU/GPU load overlay (with a toggle to show CPU/GPU load inline under the chart instead).
+- Added Filipino language support in Settings > App Language with full app translations. Want to see your own language supported? Contribute translations on [Crowdin](https://crowdin.com/project/fps-meter-android).
+
+---
+
 ## [v4.8] - 2026-12-28
 
 ### Added
@@ -491,6 +499,7 @@ Requested in [#47](https://github.com/rdevz-ph/FPS-Meter-Android/issues/47).
 
 ---
 
+[v4.9]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.9
 [v4.8]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.8
 [v4.7]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.7
 [v4.6]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v4.6

@@ -1,0 +1,2 @@
+- Added a new Chart overlay style with a live rolling FPS history graph, optional metrics below the chart, and a separate draggable circular CPU/GPU load overlay (with a toggle to show CPU/GPU load inline).
+- Added Filipino language support in Settings > App Language with full app translations.

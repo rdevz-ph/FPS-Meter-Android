@@ -1,11 +1,16 @@
-# FPS Meter Android v4.8
+# FPS Meter Android v4.9
 
 ### What's Changed
-- Grouped Overlay Settings into three pill tabs (FPS, Metrics, and Style) to reduce vertical scrolling when adjusting settings (there are too many overlay settings now, so grouping them into tabs makes them easier to manage).
-- Added App Only (default) and All Logs filter buttons in System Logs so you can view FPS Meter's own status logs without system noise, and promoted key status logs to Info level so they stay visible on devices that hide debug logs.
+- Added a new Chart overlay style (Overlay Settings > Style > Chart) with a live rolling FPS history graph, optional hardware metrics below the chart, and a separate draggable circular CPU/GPU load overlay (with a toggle to show CPU/GPU load inline under the chart instead).
+- Added Filipino language support in Settings > App Language with full app translations. Want to see your own language supported? Contribute translations on [Crowdin](https://crowdin.com/project/fps-meter-android).
 
 ### Known Issues
 - None. You tell me :)
+
+### Release Highlights
+| Overlay Style Setting | Default Style | MSI Afterburner Style (RTSS) | Chart & Circular CPU/GPU Load |
+|:---------------------:|:-------------:|:----------------------------:|:-----------------------------:|
+| ![Overlay Style Setting](https://raw.githubusercontent.com/rdevz-ph/FPS-Meter-Android/main/screenshots/overlay-styles/overlay-style-selector.png) | ![Default Overlay Style](https://raw.githubusercontent.com/rdevz-ph/FPS-Meter-Android/main/screenshots/overlay-styles/style-default.png) | ![MSI Afterburner Style (RTSS)](https://raw.githubusercontent.com/rdevz-ph/FPS-Meter-Android/main/screenshots/overlay-styles/style-rtss.png) | ![Chart Overlay Style](https://raw.githubusercontent.com/rdevz-ph/FPS-Meter-Android/main/screenshots/overlay-styles/style-chart.png) |
 
 For the complete release history, see [CHANGELOG.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/CHANGELOG.md). For known Android system behaviors and limitations, see [KNOWN_ISSUES_AND_LIMITATIONS.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/KNOWN_ISSUES_AND_LIMITATIONS.md).
 

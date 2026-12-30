@@ -109,10 +109,13 @@
     <string name="single_line_overlay">Isang-linyang overlay</string>
     <string name="single_line_overlay_desc">Ipakita ang lahat ng sukatan sa isang pahalang na linya para sa tablet o landscape view</string>
     <string name="overlay_style">Istilo ng Overlay</string>
-    <string name="overlay_style_desc">Pumili sa pagitan ng default compact pill o MSI Afterburner Style (RTSS) layout</string>
+    <string name="overlay_style_desc">Pumili sa pagitan ng default compact pill, MSI Afterburner Style (RTSS), o live FPS Chart layout</string>
     <string name="overlay_style_default">Default</string>
+    <string name="overlay_style_chart">Chart</string>
     <string name="show_chip_name">Ipakita ang Pangalan ng Chip</string>
     <string name="show_chip_name_desc">Ipakita ang modelo ng processor o SoC sa itaas ng RTSS overlay</string>
+    <string name="show_chart_load_rings">Hiwalay na CPU/GPU Load Overlay</string>
+    <string name="show_chart_load_rings_desc">Ipakita ang CPU at GPU load bilang hiwalay na draggable circular gauges (kapag naka-off, ipapakita sa ibaba ng chart)</string>
     <string name="position_presets">Mga Preset ng Posisyon</string>
     <string name="pos_top_left">Itaas Kaliwa</string>
     <string name="pos_top_center">Itaas Gitna</string>
