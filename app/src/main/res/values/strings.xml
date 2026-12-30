@@ -121,11 +121,14 @@
     <string name="single_line_overlay">Single-line overlay</string>
     <string name="single_line_overlay_desc">Display all metrics on one horizontal line for tablets or landscape view</string>
     <string name="overlay_style">Overlay Style</string>
-    <string name="overlay_style_desc">Choose between the default compact pill and the MSI Afterburner Style (RTSS) layout</string>
+    <string name="overlay_style_desc">Choose between the default compact pill, MSI Afterburner Style (RTSS), or live FPS Chart layout</string>
     <string name="overlay_style_default">Default</string>
     <string name="overlay_style_afterburner" translatable="false">RTSS</string>
+    <string name="overlay_style_chart">Chart</string>
     <string name="show_chip_name">Show Chip Name</string>
     <string name="show_chip_name_desc">Display the processor or SoC model name at the top of the RTSS overlay</string>
+    <string name="show_chart_load_rings">Separate CPU/GPU Load Overlay</string>
+    <string name="show_chart_load_rings_desc">Show CPU and GPU load as separate draggable circular gauges (when off, shown inline under the chart)</string>
     <string name="position_presets">Position Presets</string>
     <string name="pos_top_left">Top Left</string>
     <string name="pos_top_center">Top Center</string>

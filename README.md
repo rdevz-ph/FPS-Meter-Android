@@ -33,7 +33,7 @@
 > - **Hardware & Battery Telemetry**:
 >   - **Battery Temperature, Level & Power Output (`BAT`)**: Uses a dynamic `BroadcastReceiver` for `Intent.ACTION_BATTERY_CHANGED` to monitor real-time battery temperature, charge percentage (`BAT xx%`), and live power in watts alongside current in milliamperes (e.g. `BAT 38°C (85%) -2.4W (-600mA)`).
 >   - **SoC, CPU, GPU & Optional NPU Temps (`SOC`, `CPU`, `GPU`, `NPU`)**: Queries Android's Thermal HAL (`dumpsys thermalservice`) and Linux sysfs thermal zones (`cpu-*-usr`, `gpuss-*-usr`, `nsp*`) via Shizuku or optional Root access to monitor accurate live silicon hotspot, individual CPU core, GPU, and NPU temperatures on supported devices across Qualcomm Snapdragon and MediaTek platforms.
-> - **Customizable Overlay Styles**: Switch between the default compact pill and the multi-row MSI Afterburner Style (RTSS) telemetry layout featuring real-time processor model, clock frequencies, and color-coded hardware sensors.
+> - **Customizable Overlay Styles**: Switch between three layouts: **Default** (compact pill or multi-line card), **MSI Afterburner Style (RTSS)** (multi-row hardware telemetry with processor model and color-coded sensors), and **Chart** (live rolling FPS history graph with an optional separate draggable circular CPU/GPU load overlay).
 > - **Adaptive Dynamic Layout**: Automatically presents a clean single-line pill when 1 to 3 metrics are enabled, and organizes into a structured two-line layout (Line 1: Performance metrics, Line 2: Temperatures) when 4 or more metrics are active.
 > - **Material 3 Navigation & Dedicated Screens**: Modern navigation featuring Overlay settings, Games manager with 1-tap game launching, and dedicated FPS session History with per-app launcher icons.
 > - **Universal Auto-Record & Per-Game Recording**: Choose between universal automated session recording for all active games or per-app configuration, aggregating average, min, and max FPS and duration with zero sample-by-sample disk overhead.
@@ -74,9 +74,9 @@ Visit the [Official Website & Showcase](https://rdevz-ph.github.io/FPS-Meter-And
 > You can customize the interface appearance under App Theme in Settings. Choose between Follow System, Dark, and Light modes, toggle pure black for AMOLED displays, or enable Dynamic Color to adapt UI accents to your device wallpaper.
 
 ### Overlay Styles
-| Overlay Style Setting | MSI Afterburner Style (RTSS) Telemetry Overlay |
-|:---------------------:|:----------------------------------------------:|
-| ![Overlay Style Setting](./screenshots/overlay-styles.png) | ![MSI Afterburner Style (RTSS) Telemetry Overlay](./screenshots/msi-afterburner-style.png) |
+| Overlay Style Setting | Default Style | MSI Afterburner Style (RTSS) | Chart & Circular CPU/GPU Load |
+|:---------------------:|:-------------:|:----------------------------:|:-----------------------------:|
+| ![Overlay Style Setting](./screenshots/overlay-styles/overlay-style-selector.png) | ![Default Overlay Style](./screenshots/overlay-styles/style-default.png) | ![MSI Afterburner Style (RTSS)](./screenshots/overlay-styles/style-rtss.png) | ![Chart Overlay Style](./screenshots/overlay-styles/style-chart.png) |
 
 ### In-Game Performance Testing
 | OpenGL ES `[GL]` | Vulkan `[VK]` |

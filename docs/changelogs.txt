@@ -100,13 +100,6 @@
 - Processor and SoC Model Header: Display the detected processor or SoC model anchored at the top of the Afterburner overlay.
 - System Font Integration: The overlay text dynamically follows the user's active device font in bold weight.
 
-## Version 2.9-hotfix | October 15, 2026
-### Fixed
-- Overlay Auto-Hide on App Resume: Fixed an issue where the overlay briefly appeared and then stopped when returning to a target app or game from the home screen or recent apps screen.
-- OEM Game Sidebar Compatibility: Prevented built-in game assistants and sidebars (such as Transsion Smart Panel, Xiaomi Game Turbo, Samsung Game Booster, and Oppo Game Space) from causing the overlay to auto-hide.
-- Google Play Games Popups: Prevented Google Play Games sign-in notifications and account banners from stopping the overlay while playing a game.
-- Note: These issues only affect the auto-start overlay feature via Accessibility Service. If you do not use auto-start, you can safely skip this update.
-
 ## Version 2.9 | October 14, 2026
 - Accessibility Deadlock Recovery: Added a force stop and reset guided flow to purge dead binders from Android system server when the accessibility service gets stuck in a disabled or crashed loop.
 - Dedicated App Info Shortcut: Added an App Info button on the warning banner and malfunction dialog for quick manual force stop access on non-Shizuku setups.

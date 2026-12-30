@@ -24,6 +24,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,8 +47,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -318,6 +325,7 @@ fun MainScreen(
                 putExtra(FpsOverlayService.EXTRA_SINGLE_LINE_OVERLAY, settings.singleLineOverlay)
                 putExtra(FpsOverlayService.EXTRA_OVERLAY_STYLE, settings.overlayStyle.name)
                 putExtra(FpsOverlayService.EXTRA_SHOW_SOC_NAME, settings.showSocName)
+                putExtra(FpsOverlayService.EXTRA_SHOW_CHART_LOAD_RINGS, settings.showChartLoadRings)
                 putExtra(FpsOverlayService.EXTRA_SHOW_FPS_LABEL, settings.showFpsLabel)
                 putExtra(FpsOverlayService.EXTRA_SHOW_MS_LABEL, settings.showMsLabel)
                 putExtra(FpsOverlayService.EXTRA_SHOW_CPU_LABEL, settings.showCpuLabel)
@@ -721,6 +729,7 @@ fun MainScreen(
                             putExtra(FpsOverlayService.EXTRA_SINGLE_LINE_OVERLAY, settings.singleLineOverlay)
                             putExtra(FpsOverlayService.EXTRA_OVERLAY_STYLE, settings.overlayStyle.name)
                             putExtra(FpsOverlayService.EXTRA_SHOW_SOC_NAME, settings.showSocName)
+                putExtra(FpsOverlayService.EXTRA_SHOW_CHART_LOAD_RINGS, settings.showChartLoadRings)
                             putExtra(FpsOverlayService.EXTRA_SHOW_FPS_LABEL, settings.showFpsLabel)
                             putExtra(FpsOverlayService.EXTRA_SHOW_MS_LABEL, settings.showMsLabel)
                             putExtra(FpsOverlayService.EXTRA_SHOW_CPU_LABEL, settings.showCpuLabel)
@@ -777,6 +786,7 @@ fun MainScreen(
                                 putExtra(FpsOverlayService.EXTRA_SINGLE_LINE_OVERLAY, newSettings.singleLineOverlay)
                                 putExtra(FpsOverlayService.EXTRA_OVERLAY_STYLE, newSettings.overlayStyle.name)
                                 putExtra(FpsOverlayService.EXTRA_SHOW_SOC_NAME, newSettings.showSocName)
+                                putExtra(FpsOverlayService.EXTRA_SHOW_CHART_LOAD_RINGS, newSettings.showChartLoadRings)
                                 putExtra(FpsOverlayService.EXTRA_SHOW_FPS_LABEL, newSettings.showFpsLabel)
                                 putExtra(FpsOverlayService.EXTRA_SHOW_MS_LABEL, newSettings.showMsLabel)
                                 putExtra(FpsOverlayService.EXTRA_SHOW_CPU_LABEL, newSettings.showCpuLabel)
@@ -2564,6 +2574,7 @@ fun OverlaySettingsPanel(
                     val label = when (style) {
                         OverlayStyle.DEFAULT -> stringResource(R.string.overlay_style_default)
                         OverlayStyle.MSI_AFTERBURNER -> stringResource(R.string.overlay_style_afterburner)
+                        OverlayStyle.CHART -> stringResource(R.string.overlay_style_chart)
                     }
                     OutlinedButton(
                         onClick = { onChange(settings.copy(overlayStyle = style)) },
@@ -2612,6 +2623,35 @@ fun OverlaySettingsPanel(
                         Switch(
                             checked = settings.showSocName,
                             onCheckedChange = { onChange(settings.copy(showSocName = it)) },
+                            modifier = Modifier.scale(0.8f)
+                        )
+                    }
+                }
+            }
+
+            AnimatedVisibility(visible = settings.overlayStyle == OverlayStyle.CHART) {
+                Column {
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                        ) {
+                            Text(stringResource(R.string.show_chart_load_rings), style = MaterialTheme.typography.labelMedium)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                stringResource(R.string.show_chart_load_rings_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = settings.showChartLoadRings,
+                            onCheckedChange = { onChange(settings.copy(showChartLoadRings = it)) },
                             modifier = Modifier.scale(0.8f)
                         )
                     }
@@ -2882,11 +2922,315 @@ fun OverlaySettingsPanel(
         val useNextLine = !settings.singleLineOverlay && ((extraOverlayCount > 3 && hasThermals) || (hasRam && hasThermals) || (hasSwap && hasThermals))
         val isMultiLine = !settings.singleLineOverlay && (useNextLine || hasRam || hasSwap)
         val isAfterburner = settings.overlayStyle == OverlayStyle.MSI_AFTERBURNER
+        val isChart = settings.overlayStyle == OverlayStyle.CHART
         val previewIsMultiLine = if (isAfterburner) !settings.singleLineOverlay else isMultiLine
 
+        if (isChart) {
+            val fpsValueColor = if (settings.color == OverlaySettings.AUTO_COLOR) Color(0xFF4CAF50) else Color(settings.color)
+            val labelColor = Color(0xFF00E5FF)
+
+            val chartExtraParts = mutableListOf<Pair<String, String>>()
+            val showInlineCpuLoad = hasCpuLoad && !settings.showChartLoadRings
+            val showInlineGpuLoad = hasGpuLoad && !settings.showChartLoadRings
+            if (hasCpu || showInlineCpuLoad || hasCpuFreq) {
+                val parts = mutableListOf<String>()
+                if (hasCpu) parts.add("42.1°C")
+                if (showInlineCpuLoad) parts.add("52%")
+                if (hasCpuFreq) parts.add("1800MHz")
+                chartExtraParts.add((if (settings.showCpuLabel) "CPU " else "") to parts.joinToString(" "))
+            }
+            if (hasGpu || showInlineGpuLoad) {
+                val gpuParts = mutableListOf<String>()
+                if (hasGpu) gpuParts.add("38.5°C")
+                if (showInlineGpuLoad) gpuParts.add("45%")
+                chartExtraParts.add((if (settings.showGpuLabel) "GPU " else "") to gpuParts.joinToString(" "))
+            }
+            if (hasNpu) {
+                chartExtraParts.add((if (settings.showNpuLabel) "NPU " else "") to "44.0°C")
+            }
+            if (hasSoc) {
+                chartExtraParts.add((if (settings.showSocLabel) "SOC " else "") to "45.2°C")
+            }
+            if (hasBatt || hasBattLevel || hasBattPower) {
+                val batParts = mutableListOf<String>()
+                if (hasBatt) batParts.add("34.9°C")
+                if (hasBattLevel) batParts.add("85%")
+                if (hasBattPower) {
+                    batParts.add(if (settings.showBatteryCurrent) "-2.4W (-600mA)" else "-2.4W")
+                }
+                chartExtraParts.add((if (settings.showBatLabel) "BAT " else "") to batParts.joinToString(" "))
+            }
+            if (hasRam) {
+                val ramParts = mutableListOf<String>()
+                val availPreview = if (settings.ramUnit == RamUnit.MB) "1843 MB (45%)" else "1.8 GB (45%)"
+                val usedPreview = if (settings.ramUnit == RamUnit.MB) "2252 MB (55%)" else "2.2 GB (55%)"
+                if (settings.showAvailableRam) ramParts.add(availPreview)
+                if (settings.showUsedRam) ramParts.add(usedPreview)
+                chartExtraParts.add((if (settings.showRamLabel) "RAM " else "") to ramParts.joinToString(" / "))
+            }
+            if (hasSwap) {
+                val swapPreview = if (settings.ramUnit == RamUnit.MB) "1024 MB (25%)" else "1.0 GB (25%)"
+                chartExtraParts.add((if (settings.showSwapLabel) "SWP " else "") to swapPreview)
+            }
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                // FPS Chart overlay preview card
+                Surface(
+                    color = Color(0xFF141820).copy(alpha = settings.backgroundAlpha),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (settings.showFps) {
+                            Text(
+                                text = buildAnnotatedString {
+                                    if (settings.showFpsLabel) {
+                                        withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) {
+                                            append("FPS ")
+                                        }
+                                    }
+                                    withStyle(SpanStyle(color = fpsValueColor, fontWeight = FontWeight.Bold)) {
+                                        append("60")
+                                    }
+                                    if (hasApi) {
+                                        withStyle(SpanStyle(color = Color.Gray)) { append("  |  ") }
+                                        withStyle(SpanStyle(color = Color(0xFFFF5722), fontWeight = FontWeight.Bold)) {
+                                            append("VK")
+                                        }
+                                    }
+                                    if (hasMs) {
+                                        withStyle(SpanStyle(color = Color.Gray)) { append("  |  ") }
+                                        if (settings.showMsLabel) {
+                                            withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) {
+                                                append("MS ")
+                                            }
+                                        }
+                                        withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) {
+                                            append("16")
+                                        }
+                                    }
+                                },
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = (settings.textSizeSp * 0.72f).sp
+                                )
+                            )
+
+                            val samplePoints = listOf(56f, 59f, 60f, 58f, 60f, 54f, 59f, 60f, 60f, 57f, 60f, 60f)
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(38.dp)
+                            ) {
+                                val w = size.width
+                                val h = size.height
+                                val yMax = 65f
+                                drawLine(
+                                    color = Color.White.copy(alpha = 0.16f),
+                                    start = Offset(0f, h * 0.5f),
+                                    end = Offset(w, h * 0.5f),
+                                    strokeWidth = 1.dp.toPx()
+                                )
+                                val stepX = w / (samplePoints.size - 1)
+                                val linePath = Path()
+                                val fillPath = Path()
+                                var lastX = 0f
+                                var lastY = h
+                                samplePoints.forEachIndexed { idx, v ->
+                                    val x = idx * stepX
+                                    val y = h * (1f - (v / yMax))
+                                    if (idx == 0) {
+                                        linePath.moveTo(x, y)
+                                        fillPath.moveTo(x, h)
+                                        fillPath.lineTo(x, y)
+                                    } else {
+                                        linePath.lineTo(x, y)
+                                        fillPath.lineTo(x, y)
+                                    }
+                                    lastX = x
+                                    lastY = y
+                                }
+                                fillPath.lineTo(lastX, h)
+                                fillPath.close()
+                                drawPath(
+                                    path = fillPath,
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(
+                                            fpsValueColor.copy(alpha = 0.34f),
+                                            fpsValueColor.copy(alpha = 0.02f)
+                                        )
+                                    )
+                                )
+                                drawPath(
+                                    path = linePath,
+                                    color = fpsValueColor,
+                                    style = Stroke(
+                                        width = 1.8.dp.toPx(),
+                                        cap = StrokeCap.Round,
+                                        join = StrokeJoin.Round
+                                    )
+                                )
+                                drawCircle(
+                                    color = fpsValueColor,
+                                    radius = 2.6.dp.toPx(),
+                                    center = Offset(lastX, lastY)
+                                )
+                            }
+                        }
+
+                        if (chartExtraParts.isNotEmpty()) {
+                            Text(
+                                text = buildAnnotatedString {
+                                    chartExtraParts.chunked(2).forEachIndexed { rowIdx, rowItems ->
+                                        if (rowIdx > 0) append("\n")
+                                        rowItems.forEachIndexed { colIdx, (lbl, value) ->
+                                            if (colIdx > 0) {
+                                                withStyle(SpanStyle(color = Color.Gray)) { append("  |  ") }
+                                            }
+                                            if (lbl.isNotEmpty()) {
+                                                withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) {
+                                                    append(lbl)
+                                                }
+                                            }
+                                            withStyle(SpanStyle(color = Color.White, fontWeight = FontWeight.Bold)) {
+                                                append(value)
+                                            }
+                                        }
+                                    }
+                                },
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = (settings.textSizeSp * 0.62f).sp,
+                                    lineHeight = (settings.textSizeSp * 0.85f).sp
+                                )
+                            )
+                        } else if (!settings.showFps) {
+                            Text(
+                                text = "--",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                // Separate CPU/GPU Circular Progress Bar Overlay Preview
+                if (settings.showChartLoadRings && (hasCpuLoad || hasGpuLoad)) {
+                    Surface(
+                        color = Color(0xFF141820).copy(alpha = settings.backgroundAlpha),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (hasCpuLoad) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Canvas(modifier = Modifier.fillMaxSize()) {
+                                            val stroke = 3.5.dp.toPx()
+                                            val inset = stroke / 2f
+                                            val arcSize = Size(size.width - stroke, size.height - stroke)
+                                            drawArc(
+                                                color = Color.White.copy(alpha = 0.22f),
+                                                startAngle = 0f,
+                                                sweepAngle = 360f,
+                                                useCenter = false,
+                                                topLeft = Offset(inset, inset),
+                                                size = arcSize,
+                                                style = Stroke(width = stroke, cap = StrokeCap.Round)
+                                            )
+                                            drawArc(
+                                                color = Color(0xFF00B0FF),
+                                                startAngle = -90f,
+                                                sweepAngle = 360f * 0.52f,
+                                                useCenter = false,
+                                                topLeft = Offset(inset, inset),
+                                                size = arcSize,
+                                                style = Stroke(width = stroke, cap = StrokeCap.Round)
+                                            )
+                                        }
+                                        Text(
+                                            text = "52%",
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                    if (settings.showCpuLabel) {
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = "CPU",
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF00B0FF)
+                                        )
+                                    }
+                                }
+                            }
+                            if (hasGpuLoad) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Canvas(modifier = Modifier.fillMaxSize()) {
+                                            val stroke = 3.5.dp.toPx()
+                                            val inset = stroke / 2f
+                                            val arcSize = Size(size.width - stroke, size.height - stroke)
+                                            drawArc(
+                                                color = Color.White.copy(alpha = 0.22f),
+                                                startAngle = 0f,
+                                                sweepAngle = 360f,
+                                                useCenter = false,
+                                                topLeft = Offset(inset, inset),
+                                                size = arcSize,
+                                                style = Stroke(width = stroke, cap = StrokeCap.Round)
+                                            )
+                                            drawArc(
+                                                color = Color(0xFF00E676),
+                                                startAngle = -90f,
+                                                sweepAngle = 360f * 0.45f,
+                                                useCenter = false,
+                                                topLeft = Offset(inset, inset),
+                                                size = arcSize,
+                                                style = Stroke(width = stroke, cap = StrokeCap.Round)
+                                            )
+                                        }
+                                        Text(
+                                            text = "45%",
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                    if (settings.showGpuLabel) {
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = "GPU",
+                                            fontSize = 8.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF00E676)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
         // FPS preview chip
         Surface(
-            color = if (isAfterburner) Color(0xFF141720).copy(alpha = settings.backgroundAlpha) else Color.DarkGray.copy(alpha = 0.8f),
+            color = Color(0xFF141820).copy(alpha = settings.backgroundAlpha),
             shape = RoundedCornerShape(if (isAfterburner) 12.dp else if (previewIsMultiLine) 12.dp else 100.dp)
         ) {
             Row(
@@ -3263,6 +3607,7 @@ fun OverlaySettingsPanel(
                     )
                 )
             }
+        }
         }
 
         Spacer(Modifier.height(16.dp))

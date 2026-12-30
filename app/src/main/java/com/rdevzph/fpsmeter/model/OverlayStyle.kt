@@ -14,6 +14,10 @@ enum class OverlayStyle(val label: String, val description: String) {
     MSI_AFTERBURNER(
         label = "RTSS",
         description = "Hardware telemetry layout inspired by MSI Afterburner (RTSS) with dedicated rows and signature styling."
+    ),
+    CHART(
+        label = "Chart",
+        description = "Live rolling FPS history chart with a separate draggable circular CPU/GPU load overlay."
     );
 
     companion object {

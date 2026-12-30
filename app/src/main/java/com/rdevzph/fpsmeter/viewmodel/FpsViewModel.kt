@@ -85,6 +85,7 @@ data class OverlaySettings(
     val singleLineOverlay: Boolean = false,
     val overlayStyle: OverlayStyle = OverlayStyle.DEFAULT,
     val showSocName: Boolean = true,
+    val showChartLoadRings: Boolean = true,
     val showFpsLabel: Boolean = true,
     val showMsLabel: Boolean = true,
     val showCpuLabel: Boolean = true,
@@ -178,6 +179,7 @@ data class OverlaySettings(
         private const val KEY_CHART_SHOW_FRAME_TIME = "chart_show_frame_time"
         private const val KEY_OVERLAY_STYLE = "overlay_style"
         private const val KEY_SHOW_SOC_NAME = "show_soc_name"
+        private const val KEY_SHOW_CHART_LOAD_RINGS = "show_chart_load_rings"
         private const val KEY_START_ON_BOOT = "start_on_boot"
         private const val KEY_USE_ROOT = "use_root"
         private const val KEY_UPDATE_CHANNEL = "update_channel"
@@ -225,6 +227,7 @@ data class OverlaySettings(
                 singleLineOverlay = prefs.getBoolean(KEY_SINGLE_LINE_OVERLAY, defaultSettings.singleLineOverlay),
                 overlayStyle = OverlayStyle.fromString(prefs.getString(KEY_OVERLAY_STYLE, defaultSettings.overlayStyle.name)),
                 showSocName = prefs.getBoolean(KEY_SHOW_SOC_NAME, defaultSettings.showSocName),
+                showChartLoadRings = prefs.getBoolean(KEY_SHOW_CHART_LOAD_RINGS, defaultSettings.showChartLoadRings),
                 showFpsLabel = prefs.getBoolean(KEY_SHOW_FPS_LABEL, defaultSettings.showFpsLabel),
                 showMsLabel = prefs.getBoolean(KEY_SHOW_MS_LABEL, defaultSettings.showMsLabel),
                 showCpuLabel = prefs.getBoolean(KEY_SHOW_CPU_LABEL, defaultSettings.showCpuLabel),
@@ -295,6 +298,7 @@ data class OverlaySettings(
                 putBoolean(KEY_SINGLE_LINE_OVERLAY, settings.singleLineOverlay)
                 putString(KEY_OVERLAY_STYLE, settings.overlayStyle.name)
                 putBoolean(KEY_SHOW_SOC_NAME, settings.showSocName)
+                putBoolean(KEY_SHOW_CHART_LOAD_RINGS, settings.showChartLoadRings)
                 putBoolean(KEY_SHOW_FPS_LABEL, settings.showFpsLabel)
                 putBoolean(KEY_SHOW_MS_LABEL, settings.showMsLabel)
                 putBoolean(KEY_SHOW_CPU_LABEL, settings.showCpuLabel)

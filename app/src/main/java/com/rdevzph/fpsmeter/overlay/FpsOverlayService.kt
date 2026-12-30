@@ -35,6 +35,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
@@ -110,6 +111,7 @@ class FpsOverlayService : Service() {
         const val EXTRA_SINGLE_LINE_OVERLAY = "single_line_overlay"
         const val EXTRA_OVERLAY_STYLE = "overlay_style"
         const val EXTRA_SHOW_SOC_NAME = "show_soc_name"
+        const val EXTRA_SHOW_CHART_LOAD_RINGS = "show_chart_load_rings"
         const val EXTRA_SHOW_FPS_LABEL = "show_fps_label"
         const val EXTRA_SHOW_MS_LABEL = "show_ms_label"
         const val EXTRA_SHOW_CPU_LABEL = "show_cpu_label"
@@ -143,8 +145,13 @@ class FpsOverlayService : Service() {
     }
 
     private lateinit var windowManager: WindowManager
+    private lateinit var overlayContainer: LinearLayout
     private lateinit var overlayView: TextView
+    private lateinit var liveFpsChartView: LiveFpsChartView
+    private lateinit var chartExtraMetricsView: TextView
     private lateinit var layoutParams: WindowManager.LayoutParams
+    private var loadRingsView: LoadRingsOverlayView? = null
+    private var loadRingsLayoutParams: WindowManager.LayoutParams? = null
     private var floatingToggleButton: FloatingToggleButton? = null
     private var lastDetectedPackage: String? = null
     private var lastUseNextLine: Boolean? = null
@@ -161,6 +168,7 @@ class FpsOverlayService : Service() {
     private var lastSampleTime = 0L
     private var currentFps = 0
     private var isOverlayVisible = true
+    @Volatile private var isDestroyed = false
     private var isChoreographerMeasuring = false
 
     // SurfaceFlinger privileged monitor via Shizuku
@@ -205,6 +213,7 @@ class FpsOverlayService : Service() {
     private var isOverlaySingleLineApplied = false
     private var overlayStyle = OverlayStyle.DEFAULT
     private var showSocName = true
+    private var showChartLoadRings = true
     private var showFpsLabel = true
     private var showMsLabel = true
     private var showCpuLabel = true
@@ -268,6 +277,10 @@ class FpsOverlayService : Service() {
                 currentFps = (frameCount * 1000f / elapsed).roundToInt()
                 frameCount = 0
                 lastSampleTime = now
+                if (::liveFpsChartView.isInitialized) {
+                    val sample = currentFps
+                    liveFpsChartView.post { liveFpsChartView.pushSample(sample) }
+                }
                 if (isOverlayVisible) {
                     updateOverlayText()
                 }
@@ -353,6 +366,7 @@ class FpsOverlayService : Service() {
         singleLineOverlay = saved.singleLineOverlay
         overlayStyle = saved.overlayStyle
         showSocName = saved.showSocName
+        showChartLoadRings = saved.showChartLoadRings
         showFpsLabel = saved.showFpsLabel
         showMsLabel = saved.showMsLabel
         showCpuLabel = saved.showCpuLabel
@@ -549,9 +563,10 @@ class FpsOverlayService : Service() {
         if (isOverlayVisible && autoHideFloatingBubble) {
             isBubbleManuallyHidden = false
         }
-        if (::overlayView.isInitialized) {
-            overlayView.visibility = if (isOverlayVisible) View.VISIBLE else View.GONE
+        if (::overlayContainer.isInitialized) {
+            overlayContainer.visibility = if (isOverlayVisible) View.VISIBLE else View.GONE
         }
+        syncLoadRingsOverlay()
         syncFloatingToggleButton()
 
         val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
@@ -737,6 +752,13 @@ class FpsOverlayService : Service() {
         if (intent.hasExtra(EXTRA_SHOW_SOC_NAME)) {
             showSocName = intent.getBooleanExtra(EXTRA_SHOW_SOC_NAME, showSocName)
         }
+        if (intent.hasExtra(EXTRA_SHOW_CHART_LOAD_RINGS)) {
+            val newShowRings = intent.getBooleanExtra(EXTRA_SHOW_CHART_LOAD_RINGS, showChartLoadRings)
+            if (newShowRings != showChartLoadRings) {
+                showChartLoadRings = newShowRings
+                syncLoadRingsOverlay()
+            }
+        }
         if (intent.hasExtra(EXTRA_SHOW_FPS_LABEL)) {
             showFpsLabel = intent.getBooleanExtra(EXTRA_SHOW_FPS_LABEL, showFpsLabel)
         }
@@ -777,8 +799,9 @@ class FpsOverlayService : Service() {
 
     private fun createOverlayBackgroundDrawable(isMultiLine: Boolean): GradientDrawable {
         val bgAlphaInt = (backgroundAlpha.coerceIn(0f, 1f) * 255).toInt()
-        val radius = if (overlayStyle == OverlayStyle.MSI_AFTERBURNER) {
-            16f
+        val isCardStyle = overlayStyle == OverlayStyle.MSI_AFTERBURNER || overlayStyle == OverlayStyle.CHART
+        val radius = if (isCardStyle) {
+            (14f * resources.displayMetrics.density)
         } else if (isMultiLine) {
             32f
         } else {
@@ -788,7 +811,7 @@ class FpsOverlayService : Service() {
             val topAlpha = (bgAlphaInt * 0.72f).roundToInt().coerceIn(0, 255)
             val bottomAlpha = (bgAlphaInt * 0.56f).roundToInt().coerceIn(0, 255)
             val strokeAlpha = (backgroundAlpha.coerceIn(0f, 1f) * 76f).roundToInt().coerceIn(20, 88)
-            val colors = if (overlayStyle == OverlayStyle.MSI_AFTERBURNER) {
+            val colors = if (isCardStyle) {
                 intArrayOf(
                     Color.argb(topAlpha, 28, 36, 48),
                     Color.argb(bottomAlpha, 14, 18, 26)
@@ -809,7 +832,7 @@ class FpsOverlayService : Service() {
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = radius
-            val bgColor = if (overlayStyle == OverlayStyle.MSI_AFTERBURNER) {
+            val bgColor = if (isCardStyle) {
                 Color.argb(bgAlphaInt, 20, 24, 32)
             } else {
                 Color.argb(bgAlphaInt, 17, 17, 17)
@@ -819,12 +842,14 @@ class FpsOverlayService : Service() {
     }
 
     private fun updateOverlayAppearance() {
-        if (::overlayView.isInitialized) {
-            overlayView.post {
+        if (::overlayContainer.isInitialized) {
+            overlayContainer.post {
+                val isChart = overlayStyle == OverlayStyle.CHART
+                val isAfterburner = overlayStyle == OverlayStyle.MSI_AFTERBURNER
                 overlayView.textSize = textSizeSp
                 overlayView.typeface = Typeface.DEFAULT_BOLD
-                overlayView.gravity = if (overlayStyle == OverlayStyle.MSI_AFTERBURNER && !singleLineOverlay) Gravity.START else Gravity.CENTER
-                if (singleLineOverlay) {
+                overlayView.gravity = if ((isAfterburner && !singleLineOverlay) || isChart) Gravity.START else Gravity.CENTER
+                if (singleLineOverlay && !isChart) {
                     overlayView.setSingleLine(true)
                     overlayView.maxLines = 1
                     isOverlaySingleLineApplied = true
@@ -833,28 +858,36 @@ class FpsOverlayService : Service() {
                     overlayView.maxLines = Int.MAX_VALUE
                     isOverlaySingleLineApplied = false
                 }
-                val isMulti = if (overlayStyle == OverlayStyle.MSI_AFTERBURNER) !singleLineOverlay else (lastUseNextLine == true)
-                overlayView.background = createOverlayBackgroundDrawable(isMulti)
-                if (overlayStyle == OverlayStyle.MSI_AFTERBURNER) {
-                    if (singleLineOverlay) {
-                        overlayView.setPadding(24, 8, 24, 8)
-                    } else {
-                        overlayView.setPadding(24, 14, 24, 14)
-                    }
-                } else if (isMulti) {
-                    overlayView.setPadding(28, 12, 28, 12)
-                } else {
-                    overlayView.setPadding(24, 8, 24, 8)
+                val isMulti = when (overlayStyle) {
+                    OverlayStyle.MSI_AFTERBURNER -> !singleLineOverlay
+                    OverlayStyle.CHART -> true
+                    OverlayStyle.DEFAULT -> lastUseNextLine == true
+                }
+                overlayContainer.background = createOverlayBackgroundDrawable(isMulti)
+                when {
+                    isChart -> overlayContainer.setPadding(24, 14, 24, 14)
+                    isAfterburner && singleLineOverlay -> overlayContainer.setPadding(24, 8, 24, 8)
+                    isAfterburner -> overlayContainer.setPadding(24, 14, 24, 14)
+                    isMulti -> overlayContainer.setPadding(28, 12, 28, 12)
+                    else -> overlayContainer.setPadding(24, 8, 24, 8)
                 }
                 overlayView.alpha = 1.0f
                 val shadowAlpha = (255 * overlayAlpha.coerceIn(0.1f, 1.0f)).roundToInt()
                 overlayView.setShadowLayer(2f, 0f, 0f, Color.argb(shadowAlpha, 0, 0, 0))
-                
+                chartExtraMetricsView.textSize = (textSizeSp * 0.82f).coerceAtLeast(9f)
+                chartExtraMetricsView.setShadowLayer(2f, 0f, 0f, Color.argb(shadowAlpha, 0, 0, 0))
+
+                liveFpsChartView.visibility = if (isChart && showFps) View.VISIBLE else View.GONE
+                if (!isChart) {
+                    chartExtraMetricsView.visibility = View.GONE
+                }
+
                 layoutParams.gravity = overlayGravity
                 layoutParams.x = posX
                 layoutParams.y = posY
-                windowManager.updateViewLayout(overlayView, layoutParams)
-                
+                windowManager.updateViewLayout(overlayContainer, layoutParams)
+
+                syncLoadRingsOverlay()
                 updateOverlayText()
             }
         }
@@ -876,15 +909,23 @@ class FpsOverlayService : Service() {
             y = posY
         }
 
-        val isMulti = if (overlayStyle == OverlayStyle.MSI_AFTERBURNER) !singleLineOverlay else false
+        val isChart = overlayStyle == OverlayStyle.CHART
+        val isAfterburner = overlayStyle == OverlayStyle.MSI_AFTERBURNER
+        val isMulti = when (overlayStyle) {
+            OverlayStyle.MSI_AFTERBURNER -> !singleLineOverlay
+            OverlayStyle.CHART -> true
+            OverlayStyle.DEFAULT -> false
+        }
+        val density = resources.displayMetrics.density
+        val shadowAlpha = (255 * overlayAlpha.coerceIn(0.1f, 1.0f)).roundToInt()
+
         overlayView = OverlayTextView(this).apply {
-            background = createOverlayBackgroundDrawable(isMulti)
             textSize = textSizeSp
             typeface = Typeface.DEFAULT_BOLD
             alpha = 1.0f
-            gravity = if (overlayStyle == OverlayStyle.MSI_AFTERBURNER && !singleLineOverlay) Gravity.START else Gravity.CENTER
+            gravity = if ((isAfterburner && !singleLineOverlay) || isChart) Gravity.START else Gravity.CENTER
             setLineSpacing(4f, 1f)
-            if (singleLineOverlay) {
+            if (singleLineOverlay && !isChart) {
                 setSingleLine(true)
                 maxLines = 1
                 isOverlaySingleLineApplied = true
@@ -893,22 +934,134 @@ class FpsOverlayService : Service() {
                 maxLines = Int.MAX_VALUE
                 isOverlaySingleLineApplied = false
             }
-            if (overlayStyle == OverlayStyle.MSI_AFTERBURNER) {
-                if (singleLineOverlay) {
-                    setPadding(24, 8, 24, 8)
-                } else {
-                    setPadding(24, 14, 24, 14)
-                }
-            } else {
-                setPadding(24, 8, 24, 8)
-            }
-            val shadowAlpha = (255 * overlayAlpha.coerceIn(0.1f, 1.0f)).roundToInt()
             setShadowLayer(2f, 0f, 0f, Color.argb(shadowAlpha, 0, 0, 0))
-            setOnTouchListener(DragTouchListener())
         }
 
-        windowManager.addView(overlayView, layoutParams)
+        liveFpsChartView = LiveFpsChartView(this).apply {
+            visibility = if (isChart && showFps) View.VISIBLE else View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = (6 * density).roundToInt()
+            }
+        }
+
+        chartExtraMetricsView = OverlayTextView(this).apply {
+            textSize = (textSizeSp * 0.82f).coerceAtLeast(9f)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.START
+            setLineSpacing(3f, 1f)
+            setShadowLayer(2f, 0f, 0f, Color.argb(shadowAlpha, 0, 0, 0))
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = (5 * density).roundToInt()
+            }
+        }
+
+        overlayContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = createOverlayBackgroundDrawable(isMulti)
+            when {
+                isChart -> setPadding(24, 14, 24, 14)
+                isAfterburner && singleLineOverlay -> setPadding(24, 8, 24, 8)
+                isAfterburner -> setPadding(24, 14, 24, 14)
+                else -> setPadding(24, 8, 24, 8)
+            }
+            setOnTouchListener(DragTouchListener())
+            addView(overlayView)
+            addView(liveFpsChartView)
+            addView(chartExtraMetricsView)
+        }
+
+        windowManager.addView(overlayContainer, layoutParams)
+        syncLoadRingsOverlay()
         updateOverlayText()
+    }
+
+    private fun removeLoadRingsOverlay() {
+        val rings = loadRingsView ?: return
+        loadRingsView = null
+        loadRingsLayoutParams = null
+        try {
+            windowManager.removeViewImmediate(rings)
+        } catch (_: Exception) {
+            try {
+                windowManager.removeView(rings)
+            } catch (_: Exception) {
+                // Ignore
+            }
+        }
+    }
+
+    private fun syncLoadRingsOverlay() {
+        if (isDestroyed || !isRunning) {
+            removeLoadRingsOverlay()
+            return
+        }
+
+        val shouldShow = isOverlayVisible &&
+            overlayStyle == OverlayStyle.CHART &&
+            showChartLoadRings &&
+            (showCpuLoad || showGpuLoad)
+
+        if (!shouldShow) {
+            removeLoadRingsOverlay()
+            return
+        }
+
+        val view = loadRingsView ?: LoadRingsOverlayView(this).also { created ->
+            val prefs = getSharedPreferences("overlay_settings_prefs", Context.MODE_PRIVATE)
+            val density = resources.displayMetrics.density
+            val savedX = prefs.getInt("load_rings_pos_x", posX)
+            val savedY = prefs.getInt("load_rings_pos_y", posY + (132 * density).roundToInt())
+            val lp = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                        WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = savedX
+                y = savedY
+            }
+            created.setOnTouchListener(LoadRingsDragTouchListener())
+            loadRingsLayoutParams = lp
+            loadRingsView = created
+            try {
+                windowManager.addView(created, lp)
+            } catch (_: Exception) {
+                loadRingsView = null
+                loadRingsLayoutParams = null
+                return
+            }
+        }
+
+        view.post {
+            if (isDestroyed || !isRunning) {
+                removeLoadRingsOverlay()
+                return@post
+            }
+            view.visibility = View.VISIBLE
+            view.background = createOverlayBackgroundDrawable(isMultiLine = true)
+            view.updateData(
+                showCpu = showCpuLoad,
+                showGpu = showGpuLoad,
+                showCpuLabel = showCpuLabel,
+                showGpuLabel = showGpuLabel,
+                cpuLoad = cpuLoad,
+                gpuLoad = gpuLoad,
+                textSizeSp = textSizeSp,
+                alpha = overlayAlpha
+            )
+        }
     }
 
     private fun updateOverlayText() {
@@ -966,6 +1119,126 @@ class FpsOverlayService : Service() {
         val isMultiLine = !singleLineOverlay && (useNextLine || hasRam || hasSwap)
 
         val ssb = SpannableStringBuilder()
+
+        if (overlayStyle == OverlayStyle.CHART) {
+            // Top header: FPS + optional API badge + optional Frame Time (ms)
+            if (showFps) {
+                if (showFpsLabel) {
+                    ssb.append("FPS ", labelColor, StyleSpan(Typeface.BOLD))
+                }
+                ssb.append(if (fps > 0) "$fps" else "--", fpsValueColor, StyleSpan(Typeface.BOLD))
+                if (hasApi) {
+                    val apiColor = if (detectedGraphicsApi == GraphicsApi.VULKAN) {
+                        Color.parseColor("#FF5722")
+                    } else {
+                        Color.parseColor("#2196F3")
+                    }
+                    ssb.append("  |  ", Color.GRAY)
+                    ssb.append(detectedGraphicsApi.shortLabel, apiColor, StyleSpan(Typeface.BOLD))
+                }
+                if (hasMs) {
+                    ssb.append("  |  ", Color.GRAY)
+                    val msVal = (1000.0 / fps).roundToInt()
+                    if (showMsLabel) {
+                        ssb.append("MS ", labelColor, StyleSpan(Typeface.BOLD))
+                    }
+                    ssb.append("$msVal", valueColor, StyleSpan(Typeface.BOLD))
+                }
+            }
+
+            // Optional extra metrics below the chart (CPU/GPU load are shown inline when separate rings are off)
+            val extraSsb = SpannableStringBuilder()
+            val extraParts = mutableListOf<Pair<String, String>>()
+            val showInlineCpuLoad = hasCpuLoad && !showChartLoadRings
+            val showInlineGpuLoad = hasGpuLoad && !showChartLoadRings
+            if (hasCpu || showInlineCpuLoad || hasCpuFreq) {
+                val cpuFreq = if (hasCpuFreq) DeviceHardwareHelper.getCpuFrequencyMhz() else 0
+                val parts = mutableListOf<String>()
+                if (hasCpu) parts.add(if (cpuTemp > 0f) "${cpuTemp}°C" else "--°C")
+                if (showInlineCpuLoad) parts.add(if (cpuLoad >= 0f) "${cpuLoad.roundToInt()}%" else "--%")
+                if (hasCpuFreq) parts.add(if (cpuFreq > 0) "${cpuFreq}MHz" else "--MHz")
+                extraParts.add((if (showCpuLabel) "CPU " else "") to parts.joinToString(" "))
+            }
+            if (hasGpu || showInlineGpuLoad) {
+                val gpuParts = mutableListOf<String>()
+                if (hasGpu) gpuParts.add(if (gpuTemp > 0f) "${gpuTemp}°C" else "--°C")
+                if (showInlineGpuLoad) gpuParts.add(if (gpuLoad >= 0f) "${gpuLoad.roundToInt()}%" else "--%")
+                extraParts.add((if (showGpuLabel) "GPU " else "") to gpuParts.joinToString(" "))
+            }
+            if (hasNpu) {
+                extraParts.add((if (showNpuLabel) "NPU " else "") to (if (npuTemp > 0f) "${npuTemp}°C" else "--°C"))
+            }
+            if (hasSoc) {
+                extraParts.add((if (showSocLabel) "SOC " else "") to (if (socTemp > 0f) "${socTemp}°C" else "--°C"))
+            }
+            if (hasBatt || hasBattLevel || hasBattPower) {
+                val batParts = mutableListOf<String>()
+                if (hasBatt) batParts.add(if (batteryTemp > 0f) "${batteryTemp}°C" else "--°C")
+                if (hasBattLevel) batParts.add(if (batteryLevel >= 0) "${batteryLevel}%" else "--%")
+                if (hasBattPower) {
+                    val p = batteryMonitor?.getPowerText(true, showBatteryCurrent) ?: "--W"
+                    batParts.add(p)
+                }
+                extraParts.add((if (showBatLabel) "BAT " else "") to batParts.joinToString(" "))
+            }
+            if (hasRam) {
+                val ramParts = mutableListOf<String>()
+                if (showAvailableRam) {
+                    ramParts.add(
+                        if (lastRamSample.totalBytes > 0L) {
+                            "${formatRamValue(lastRamSample.availBytes, ramUnit)} (${lastRamSample.availPercent}%)"
+                        } else "--"
+                    )
+                }
+                if (showUsedRam) {
+                    ramParts.add(
+                        if (lastRamSample.totalBytes > 0L) {
+                            "${formatRamValue(lastRamSample.usedBytes, ramUnit)} (${lastRamSample.usedPercent}%)"
+                        } else "--"
+                    )
+                }
+                extraParts.add((if (showRamLabel) "RAM " else "") to ramParts.joinToString(" / "))
+            }
+            if (hasSwap) {
+                val swapStr = if (lastSwapSample.totalBytes > 0L) {
+                    "${formatRamValue(lastSwapSample.usedBytes, ramUnit)} (${lastSwapSample.usedPercent}%)"
+                } else {
+                    if (ramUnit == RamUnit.MB) "0 MB (0%)" else "0.0 GB (0%)"
+                }
+                extraParts.add((if (showSwapLabel) "SWP " else "") to swapStr)
+            }
+
+            extraParts.chunked(2).forEachIndexed { rowIdx, rowItems ->
+                if (rowIdx > 0) extraSsb.append("\n")
+                rowItems.forEachIndexed { colIdx, (lbl, value) ->
+                    if (colIdx > 0) extraSsb.append("  |  ", Color.GRAY)
+                    if (lbl.isNotEmpty()) {
+                        extraSsb.append(lbl, labelColor, StyleSpan(Typeface.BOLD))
+                    }
+                    extraSsb.append(value, valueColor, StyleSpan(Typeface.BOLD))
+                }
+            }
+
+            if (ssb.isEmpty() && extraSsb.isEmpty()) {
+                ssb.append("--", valueColor, StyleSpan(Typeface.BOLD))
+            }
+
+            overlayContainer.post {
+                if (isDestroyed || !isRunning) return@post
+                overlayView.visibility = if (ssb.isNotEmpty()) View.VISIBLE else View.GONE
+                overlayView.text = ssb
+                liveFpsChartView.visibility = if (showFps) View.VISIBLE else View.GONE
+                liveFpsChartView.updateStyle(fpsValueColor, textSizeSp, overlayAlpha)
+                if (extraSsb.isNotEmpty()) {
+                    chartExtraMetricsView.visibility = View.VISIBLE
+                    chartExtraMetricsView.text = extraSsb
+                } else {
+                    chartExtraMetricsView.visibility = View.GONE
+                }
+                syncLoadRingsOverlay()
+            }
+            return
+        }
 
         if (overlayStyle == OverlayStyle.MSI_AFTERBURNER) {
             val socModel = DeviceHardwareHelper.getSocModel()
@@ -1208,14 +1481,17 @@ class FpsOverlayService : Service() {
             }
 
             val isMulti = !singleLineOverlay
-            overlayView.post {
+            overlayContainer.post {
+                overlayView.visibility = View.VISIBLE
+                liveFpsChartView.visibility = View.GONE
+                chartExtraMetricsView.visibility = View.GONE
                 if (lastUseNextLine != isMulti) {
                     lastUseNextLine = isMulti
-                    overlayView.background = createOverlayBackgroundDrawable(isMulti)
+                    overlayContainer.background = createOverlayBackgroundDrawable(isMulti)
                     if (isMulti) {
-                        overlayView.setPadding(24, 14, 24, 14)
+                        overlayContainer.setPadding(24, 14, 24, 14)
                     } else {
-                        overlayView.setPadding(24, 8, 24, 8)
+                        overlayContainer.setPadding(24, 8, 24, 8)
                     }
                 }
                 if (singleLineOverlay) {
@@ -1423,14 +1699,17 @@ class FpsOverlayService : Service() {
             ssb.append("--", valueColor, StyleSpan(Typeface.BOLD))
         }
 
-        overlayView.post {
+        overlayContainer.post {
+            overlayView.visibility = View.VISIBLE
+            liveFpsChartView.visibility = View.GONE
+            chartExtraMetricsView.visibility = View.GONE
             if (lastUseNextLine != isMultiLine) {
                 lastUseNextLine = isMultiLine
-                overlayView.background = createOverlayBackgroundDrawable(isMultiLine)
+                overlayContainer.background = createOverlayBackgroundDrawable(isMultiLine)
                 if (isMultiLine) {
-                    overlayView.setPadding(28, 12, 28, 12)
+                    overlayContainer.setPadding(28, 12, 28, 12)
                 } else {
-                    overlayView.setPadding(24, 8, 24, 8)
+                    overlayContainer.setPadding(24, 8, 24, 8)
                 }
             }
             if (singleLineOverlay) {
@@ -1606,6 +1885,9 @@ class FpsOverlayService : Service() {
                 onFpsUpdate = { fps, _, api, _, fgPkg ->
                     currentFps = fps
                     detectedGraphicsApi = api
+                    if (::liveFpsChartView.isInitialized) {
+                        liveFpsChartView.post { liveFpsChartView.pushSample(fps) }
+                    }
                     if (isOverlayVisible) {
                         updateOverlayText()
                     }
@@ -1975,7 +2257,7 @@ class FpsOverlayService : Service() {
                         layoutParams.y = initY + dy
                         posX = layoutParams.x
                         posY = layoutParams.y
-                        windowManager.updateViewLayout(overlayView, layoutParams)
+                        windowManager.updateViewLayout(overlayContainer, layoutParams)
                     }
                     return true
                 }
@@ -2001,13 +2283,61 @@ class FpsOverlayService : Service() {
         }
     }
 
+    private inner class LoadRingsDragTouchListener : View.OnTouchListener {
+        private var initX = 0
+        private var initY = 0
+        private var touchX = 0f
+        private var touchY = 0f
+        private var isDragging = false
+
+        override fun onTouch(v: View, event: MotionEvent): Boolean {
+            val lp = loadRingsLayoutParams ?: return false
+            val ringsView = loadRingsView ?: return false
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    initX = lp.x
+                    initY = lp.y
+                    touchX = event.rawX
+                    touchY = event.rawY
+                    isDragging = false
+                    return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (event.rawX - touchX).toInt()
+                    val dy = (event.rawY - touchY).toInt()
+                    if (abs(dx) > 10 || abs(dy) > 10) {
+                        isDragging = true
+                    }
+                    if (isDragging) {
+                        lp.x = initX + dx
+                        lp.y = initY + dy
+                        windowManager.updateViewLayout(ringsView, lp)
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (isDragging) {
+                        getSharedPreferences("overlay_settings_prefs", Context.MODE_PRIVATE)
+                            .edit()
+                            .putInt("load_rings_pos_x", lp.x)
+                            .putInt("load_rings_pos_y", lp.y)
+                            .apply()
+                    }
+                    return true
+                }
+            }
+            return false
+        }
+    }
+
     override fun onDestroy() {
+        isDestroyed = true
+        isRunning = false
+        isAutoStarted = false
         super.onDestroy()
         if (instance === this) {
             instance = null
         }
-        isRunning = false
-        isAutoStarted = false
         serviceScope.cancel()
         stopNoFpsTicker()
         stopChoreographerMeasuring()
@@ -2021,13 +2351,18 @@ class FpsOverlayService : Service() {
         FpsRecordingManager.endCurrentSession(this)
         batteryMonitor?.stop()
         batteryMonitor = null
-        if (::overlayView.isInitialized) {
+        if (::overlayContainer.isInitialized) {
             try {
-                windowManager.removeView(overlayView)
+                windowManager.removeViewImmediate(overlayContainer)
             } catch (e: Exception) {
-                // Ignore
+                try {
+                    windowManager.removeView(overlayContainer)
+                } catch (_: Exception) {
+                    // Ignore
+                }
             }
         }
+        removeLoadRingsOverlay()
         floatingToggleButton?.hide()
         floatingToggleButton = null
         ShellHelper.closePersistentShell()

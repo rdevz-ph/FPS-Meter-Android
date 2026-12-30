@@ -109,10 +109,13 @@
     <string name="single_line_overlay">单行显示悬浮窗</string>
     <string name="single_line_overlay_desc">在单行内横向显示所有指标，适合平板或横屏使用</string>
     <string name="overlay_style">悬浮窗样式</string>
-    <string name="overlay_style_desc">在默认紧凑悬浮窗与 MSI Afterburner 风格 (RTSS) 硬件遥测布局之间切换</string>
+    <string name="overlay_style_desc">在默认紧凑悬浮窗、MSI Afterburner 风格 (RTSS) 与实时 FPS 图表布局之间切换</string>
     <string name="overlay_style_default">默认</string>
+    <string name="overlay_style_chart">图表</string>
     <string name="show_chip_name">显示芯片名称</string>
     <string name="show_chip_name_desc">在 RTSS 悬浮窗顶部显示处理器或 SoC 型号名称</string>
+    <string name="show_chart_load_rings">独立 CPU/GPU 负载环形悬浮窗</string>
+    <string name="show_chart_load_rings_desc">以可独立拖动的圆形进度环显示 CPU 和 GPU 负载（关闭时将内联显示在图表下方）</string>
     <string name="position_presets">位置预设</string>
     <string name="pos_top_left">左上</string>
     <string name="pos_top_center">顶部居中</string>
