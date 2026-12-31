@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to the FPS Meter project are documented in this file.
+All stable releases for the FPS Meter project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
@@ -250,18 +250,6 @@ Requested in [#47](https://github.com/rdevz-ph/FPS-Meter-Android/issues/47).
 
 ### Fixed
 - **GPU Temperature Detection on Combined AP Sensors**: Verified and finalized the GPU temperature overlay fix for devices where the Android Thermal HAL reports combined Application Processor (AP) readings (such as the Samsung Galaxy Tab S9 Ultra, #13).
-
----
-
-## [v2.8-beta] - 2026-10-11
-
-### Added
-- **Third-Line RAM Overlay**: Added real-time available memory in gigabytes alongside occupied RAM percentage on a third overlay line, with an in-app toggle and responsive preview.
-- **Kernel Thermal Zones Dump**: Added an export tool in Device Diagnostics to dump raw Linux sysfs thermal zones and temperatures to a text file (.txt) with direct save, share, and copy options.
-- **Linux Sysfs Thermal Fallback**: Added fallback sensor detection and merging for Adreno, Mali, and Exynos GPU hardware when the Android Thermal HAL lacks separate GPU nodes.
-
-### Fixed
-- **Missing GPU Temperature on Combined AP Sensors**: Initial attempt and test build for missing GPU temperature on devices with combined AP Thermal HAL sensors (#13).
 
 ---
 
@@ -521,7 +509,6 @@ Requested in [#47](https://github.com/rdevz-ph/FPS-Meter-Android/issues/47).
 [v3.0]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v3.0
 [v2.9]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v2.9
 [v2.8]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v2.8
-[v2.8-beta]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v2.8-beta
 [v2.7]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v2.7
 [v2.6]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v2.6
 [v2.5]: https://github.com/rdevz-ph/FPS-Meter-Android/releases/tag/v2.5

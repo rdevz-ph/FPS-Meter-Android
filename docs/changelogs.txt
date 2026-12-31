@@ -1,6 +1,6 @@
 ## Version 4.9 | Latest Release | December 30, 2026
 - Added a new Chart overlay style (Overlay Settings > Style > Chart) with a live rolling FPS history graph, optional hardware metrics below the chart, and a separate draggable circular CPU/GPU load overlay (with a toggle to show CPU/GPU load inline instead).
-- Added Filipino language support in Settings > App Language with full app translations. Want to see your own language supported? Contribute translations on Crowdin (https://crowdin.com/project/fps-meter-android).
+- Added Filipino language support in Settings > App Language with full app translations. Want to see your own language supported? Contribute translations on [Crowdin](https://crowdin.com/project/fps-meter-android).
 
 ## Version 4.8 | December 28, 2026
 - Grouped Overlay Settings into three pill tabs (FPS, Metrics, and Style) to reduce vertical scrolling when adjusting settings (there are too many overlay settings now, so grouping them into tabs makes them easier to manage).

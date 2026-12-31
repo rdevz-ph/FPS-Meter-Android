@@ -733,6 +733,35 @@
     // ==========================================================================
     // 2. Dynamic Changelogs Loader & Parser from changelogs.txt
     // ==========================================================================
+    function formatChangelogInline(raw) {
+      const escaped = raw
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+      const linkStyle = 'color: var(--md-sys-color-primary); text-decoration: underline; font-weight: 600;';
+      // Match [label](https://...), bare https://... URLs, or #issue numbers
+      return escaped.replace(
+        /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s)<]+)|(?<![A-Za-z0-9/])#(\d{1,5})(?![0-9A-Fa-f])/g,
+        (match, mdLabel, mdUrl, rawUrl, issueNum) => {
+          if (mdLabel && mdUrl) {
+            return `<a href="${mdUrl}" target="_blank" rel="noopener noreferrer" style="${linkStyle}">${mdLabel}</a>`;
+          }
+          if (rawUrl) {
+            const cleanUrl = rawUrl.replace(/[.,;]+$/, '');
+            const trailing = rawUrl.slice(cleanUrl.length);
+            return `<a href="${cleanUrl}" target="_blank" rel="noopener noreferrer" style="${linkStyle}">${cleanUrl}</a>${trailing}`;
+          }
+          if (issueNum) {
+            const issueUrl = `https://github.com/rdevz-ph/FPS-Meter-Android/issues/${issueNum}`;
+            return `<a href="${issueUrl}" target="_blank" rel="noopener noreferrer" style="${linkStyle}">#${issueNum}</a>`;
+          }
+          return match;
+        }
+      );
+    }
+
     function parseAndRenderChangelogs(text) {
       const container = document.getElementById('changelogs-container');
       if (!container || !text) return;
@@ -758,13 +787,14 @@
           }
           if (!l.startsWith('- ')) return '';
           const content = l.replace(/^- \s*/, '');
-          const colonIdx = content.indexOf(':');
-          if (colonIdx !== -1) {
-            const title = content.substring(0, colonIdx);
-            const desc = content.substring(colonIdx + 1);
+          const colonIdx = content.indexOf(': ');
+          const hasTitlePrefix = colonIdx > 0 && colonIdx < 60 && !content.substring(0, colonIdx).includes('http');
+          if (hasTitlePrefix) {
+            const title = formatChangelogInline(content.substring(0, colonIdx));
+            const desc = formatChangelogInline(content.substring(colonIdx + 1));
             return `<li class="changelog-item"><span class="changelog-bullet"></span><div><strong>${title}:</strong>${desc}</div></li>`;
           }
-          return `<li class="changelog-item"><span class="changelog-bullet"></span><div>${content}</div></li>`;
+          return `<li class="changelog-item"><span class="changelog-bullet"></span><div>${formatChangelogInline(content)}</div></li>`;
         }).join('');
 
         html += `
