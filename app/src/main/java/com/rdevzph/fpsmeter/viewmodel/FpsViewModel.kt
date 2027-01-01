@@ -85,7 +85,7 @@ data class OverlaySettings(
     val singleLineOverlay: Boolean = false,
     val overlayStyle: OverlayStyle = OverlayStyle.DEFAULT,
     val showSocName: Boolean = true,
-    val showChartLoadRings: Boolean = true,
+    val showChartLoadRings: Boolean = false,
     val showFpsLabel: Boolean = true,
     val showMsLabel: Boolean = true,
     val showCpuLabel: Boolean = true,
@@ -519,7 +519,10 @@ class FpsViewModel(
                     _statusMessage.value = context.getString(R.string.shell_command_failed, exit)
                 }
             } catch (e: Exception) {
-                _statusMessage.value = context.getString(R.string.shizuku_error, e.message)
+                _statusMessage.value = context.getString(
+                    if (useRoot) R.string.root_error else R.string.shizuku_error,
+                    e.message
+                )
             }
         }
     }
@@ -713,9 +716,15 @@ class FpsViewModel(
                         onComplete?.invoke(true)
                     } else {
                         _statusMessage.value = if (isRestart) {
-                            context.getString(R.string.accessibility_restart_failed)
+                            context.getString(
+                                if (useRoot) R.string.accessibility_restart_failed_root
+                                else R.string.accessibility_restart_failed
+                            )
                         } else {
-                            context.getString(R.string.accessibility_enable_failed)
+                            context.getString(
+                                if (useRoot) R.string.accessibility_enable_failed_root
+                                else R.string.accessibility_enable_failed
+                            )
                         }
                         onComplete?.invoke(false)
                     }
@@ -724,7 +733,10 @@ class FpsViewModel(
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                     val latest = _settings.value
                     updateSettings(latest.copy(autoStartEnabled = true))
-                    _statusMessage.value = context.getString(R.string.shizuku_error, e.message)
+                    _statusMessage.value = context.getString(
+                        if (useRoot) R.string.root_error else R.string.shizuku_error,
+                        e.message
+                    )
                     onComplete?.invoke(false)
                 }
             }

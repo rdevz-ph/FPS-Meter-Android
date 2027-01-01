@@ -213,7 +213,7 @@ class FpsOverlayService : Service() {
     private var isOverlaySingleLineApplied = false
     private var overlayStyle = OverlayStyle.DEFAULT
     private var showSocName = true
-    private var showChartLoadRings = true
+    private var showChartLoadRings = false
     private var showFpsLabel = true
     private var showMsLabel = true
     private var showCpuLabel = true
@@ -1004,7 +1004,6 @@ class FpsOverlayService : Service() {
         }
 
         val shouldShow = isOverlayVisible &&
-            overlayStyle == OverlayStyle.CHART &&
             showChartLoadRings &&
             (showCpuLoad || showGpuLoad)
 
@@ -1092,6 +1091,8 @@ class FpsOverlayService : Service() {
         val hasNpu = showNpuTemp
         val hasCpuLoad = showCpuLoad
         val hasGpuLoad = showGpuLoad
+        val showInlineCpuLoad = hasCpuLoad && !showChartLoadRings
+        val showInlineGpuLoad = hasGpuLoad && !showChartLoadRings
         val hasCpuFreq = showCpuFreq
         val hasSoc = showSocTemp
         val hasBatt = showTemp
@@ -1104,15 +1105,15 @@ class FpsOverlayService : Service() {
         val extraOverlayCount = (if (showFps) 1 else 0) +
                 (if (hasApi) 1 else 0) +
                 (if (hasMs) 1 else 0) +
-                (if (hasCpu || hasCpuLoad || hasCpuFreq) 1 else 0) +
-                (if (hasGpu || hasGpuLoad) 1 else 0) +
+                (if (hasCpu || showInlineCpuLoad || hasCpuFreq) 1 else 0) +
+                (if (hasGpu || showInlineGpuLoad) 1 else 0) +
                 (if (hasNpu) 1 else 0) +
                 (if (hasSoc) 1 else 0) +
                 (if (hasBattBoth) 1 else ((if (hasBatt) 1 else 0) + (if (hasBattLevel) 1 else 0))) +
                 (if (hasBattPower) 1 else 0) +
                 (if (hasSwap) 1 else 0)
 
-        val hasThermals = hasCpu || hasGpu || hasNpu || hasSoc || hasBatt || hasBattLevel || hasBattPower || hasCpuLoad || hasGpuLoad || hasCpuFreq
+        val hasThermals = hasCpu || hasGpu || hasNpu || hasSoc || hasBatt || hasBattLevel || hasBattPower || showInlineCpuLoad || showInlineGpuLoad || hasCpuFreq
         // Wrap thermals to next line if more than 3 extra overlays are enabled (> 3) OR if RAM overlay is also enabled and thermals are present
         // If singleLineOverlay is enabled, keep all metrics on a single horizontal line.
         val useNextLine = !singleLineOverlay && ((extraOverlayCount > 3 && hasThermals) || (hasRam && hasThermals) || (hasSwap && hasThermals))
@@ -1149,8 +1150,6 @@ class FpsOverlayService : Service() {
             // Optional extra metrics below the chart (CPU/GPU load are shown inline when separate rings are off)
             val extraSsb = SpannableStringBuilder()
             val extraParts = mutableListOf<Pair<String, String>>()
-            val showInlineCpuLoad = hasCpuLoad && !showChartLoadRings
-            val showInlineGpuLoad = hasGpuLoad && !showChartLoadRings
             if (hasCpu || showInlineCpuLoad || hasCpuFreq) {
                 val cpuFreq = if (hasCpuFreq) DeviceHardwareHelper.getCpuFrequencyMhz() else 0
                 val parts = mutableListOf<String>()
@@ -1308,8 +1307,8 @@ class FpsOverlayService : Service() {
                 ssb.append(socModel, colorSoc, StyleSpan(Typeface.BOLD))
             }
 
-            // 2. GPU row (if GPU temp or GPU load enabled)
-            if (hasGpu || hasGpuLoad) {
+            // 2. GPU row (if GPU temp or inline GPU load enabled)
+            if (hasGpu || showInlineGpuLoad) {
                 newLine()
                 val gpuCells = mutableListOf<Pair<String, Int>>()
                 if (hasGpu) {
@@ -1320,7 +1319,7 @@ class FpsOverlayService : Service() {
                     }
                     gpuCells.add(gpuTempStr to colorVal)
                 }
-                if (hasGpuLoad) {
+                if (showInlineGpuLoad) {
                     val gpuLoadStr = if (gpuLoad >= 0f) "${gpuLoad.roundToInt()}%" else "--%"
                     gpuCells.add(gpuLoadStr to colorVal)
                 }
@@ -1338,8 +1337,8 @@ class FpsOverlayService : Service() {
                 appendRow("NPU", Color.parseColor("#C084FC"), listOf(npuTempStr to colorVal), showTag = showNpuLabel)
             }
 
-            // 3. CPU row (if CPU temp, CPU load, or CPU frequency enabled)
-            if (hasCpu || hasCpuLoad || hasCpuFreq) {
+            // 3. CPU row (if CPU temp, inline CPU load, or CPU frequency enabled)
+            if (hasCpu || showInlineCpuLoad || hasCpuFreq) {
                 newLine()
                 val cpuCells = mutableListOf<Pair<String, Int>>()
                 if (hasCpu) {
@@ -1350,7 +1349,7 @@ class FpsOverlayService : Service() {
                     }
                     cpuCells.add(cpuTempStr to colorVal)
                 }
-                if (hasCpuLoad) {
+                if (showInlineCpuLoad) {
                     val cpuLoadStr = if (cpuLoad >= 0f) "${cpuLoad.roundToInt()}%" else "--%"
                     cpuCells.add(cpuLoadStr to colorVal)
                 }
@@ -1482,6 +1481,7 @@ class FpsOverlayService : Service() {
 
             val isMulti = !singleLineOverlay
             overlayContainer.post {
+                if (isDestroyed || !isRunning) return@post
                 overlayView.visibility = View.VISIBLE
                 liveFpsChartView.visibility = View.GONE
                 chartExtraMetricsView.visibility = View.GONE
@@ -1508,6 +1508,7 @@ class FpsOverlayService : Service() {
                     }
                 }
                 overlayView.text = ssb
+                syncLoadRingsOverlay()
             }
             return
         }
@@ -1558,12 +1559,12 @@ class FpsOverlayService : Service() {
                 isFirstThermalOnLine = false
             }
 
-            if (hasCpu || hasCpuLoad || hasCpuFreq) {
+            if (hasCpu || showInlineCpuLoad || hasCpuFreq) {
                 val cpuParts = mutableListOf<String>()
                 if (hasCpu) {
                     cpuParts.add(if (cpuTemp > 0f) "${cpuTemp}°C" else "--°C")
                 }
-                if (hasCpuLoad) {
+                if (showInlineCpuLoad) {
                     cpuParts.add(if (cpuLoad >= 0f) "${cpuLoad.roundToInt()}%" else "--%")
                 }
                 if (hasCpuFreq) {
@@ -1572,14 +1573,14 @@ class FpsOverlayService : Service() {
                 }
                 appendThermal("CPU", cpuParts.joinToString(tagSpace), showCpuLabel)
             }
-            if (hasGpu || hasGpuLoad) {
+            if (hasGpu || showInlineGpuLoad) {
                 val gpuDisplay = when {
-                    hasGpu && hasGpuLoad -> {
+                    hasGpu && showInlineGpuLoad -> {
                         val tempStr = if (gpuTemp > 0f) "${gpuTemp}°C" else "--°C"
                         val loadStr = if (gpuLoad >= 0f) "${gpuLoad.roundToInt()}%" else "--%"
                         "$tempStr$tagSpace$loadStr"
                     }
-                    hasGpuLoad -> if (gpuLoad >= 0f) "${gpuLoad.roundToInt()}%" else "--%"
+                    showInlineGpuLoad -> if (gpuLoad >= 0f) "${gpuLoad.roundToInt()}%" else "--%"
                     else -> if (gpuTemp > 0f) "${gpuTemp}°C" else "--°C"
                 }
                 appendThermal("GPU", gpuDisplay, showGpuLabel)
@@ -1700,6 +1701,7 @@ class FpsOverlayService : Service() {
         }
 
         overlayContainer.post {
+            if (isDestroyed || !isRunning) return@post
             overlayView.visibility = View.VISIBLE
             liveFpsChartView.visibility = View.GONE
             chartExtraMetricsView.visibility = View.GONE
@@ -1726,6 +1728,7 @@ class FpsOverlayService : Service() {
                 }
             }
             overlayView.text = ssb
+            syncLoadRingsOverlay()
         }
     }
 

@@ -9,8 +9,13 @@ package com.rdevzph.fpsmeter.ui.screen
 import androidx.compose.ui.res.stringResource
 import com.rdevzph.fpsmeter.R
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.BitmapDrawable
+import android.util.LruCache
 import android.widget.Toast
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -31,6 +36,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +46,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rdevzph.fpsmeter.viewmodel.FpsViewModel
 import com.rdevzph.fpsmeter.viewmodel.OverlaySettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private val appIconCache = LruCache<String, ImageBitmap>(200)
 
 /**
  * Dedicated Material 3 full-page screen for managing Auto-Start apps,
@@ -311,7 +323,9 @@ fun GamesScreen(
                                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                         ) {
                                             Text(
-                                                stringResource(R.string.enable_via_shizuku),
+                                                stringResource(
+                                                    if (settings.useRoot) R.string.enable_via_root else R.string.enable_via_shizuku
+                                                ),
                                                 style = MaterialTheme.typography.labelSmall
                                             )
                                         }
@@ -361,7 +375,9 @@ fun GamesScreen(
                             ) {
                                 Icon(
                                     Icons.Default.Refresh,
-                                    contentDescription = stringResource(R.string.auto_start_restart_shizuku),
+                                    contentDescription = stringResource(
+                                        if (settings.useRoot) R.string.auto_start_restart_root else R.string.auto_start_restart_shizuku
+                                    ),
                                     modifier = Modifier.size(20.dp),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
@@ -556,6 +572,7 @@ fun GamesScreen(
                 items(filteredApps, key = { it.packageName }) { app ->
                 val isAutoStart = settings.autoStartPackages.contains(app.packageName)
                 val isRecording = settings.recordingPackages.contains(app.packageName)
+                var menuExpanded by remember(app.packageName) { mutableStateOf(false) }
 
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -572,15 +589,16 @@ fun GamesScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onTogglePackage(app.packageName) }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .clickable { menuExpanded = true }
+                            .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Checkbox(
-                            checked = isAutoStart,
-                            onCheckedChange = { onTogglePackage(app.packageName) }
+                        AppIcon(
+                            packageName = app.packageName,
+                            contentDescription = app.appName,
+                            modifier = Modifier.size(40.dp)
                         )
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -589,7 +607,7 @@ fun GamesScreen(
                                 Text(
                                     text = app.appName,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = if (isAutoStart) FontWeight.Bold else FontWeight.Normal,
+                                    fontWeight = if (isAutoStart || (!settings.autoRecordAll && isRecording)) FontWeight.Bold else FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false)
@@ -609,6 +627,36 @@ fun GamesScreen(
                                         )
                                     }
                                 }
+                                if (isAutoStart) {
+                                    Spacer(Modifier.width(4.dp))
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.secondaryContainer,
+                                        shape = RoundedCornerShape(4.dp)
+                                    ) {
+                                        Text(
+                                            stringResource(R.string.badge_auto),
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontSize = 9.sp,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                                        )
+                                    }
+                                }
+                                if (!settings.autoRecordAll && isRecording) {
+                                    Spacer(Modifier.width(4.dp))
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.errorContainer,
+                                        shape = RoundedCornerShape(4.dp)
+                                    ) {
+                                        Text(
+                                            stringResource(R.string.badge_rec),
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontSize = 9.sp,
+                                            color = MaterialTheme.colorScheme.onErrorContainer
+                                        )
+                                    }
+                                }
                             }
                             Text(
                                 text = app.packageName,
@@ -619,48 +667,74 @@ fun GamesScreen(
                             )
                         }
 
-                        Spacer(Modifier.width(4.dp))
-
-                        // Launch game button
-                        IconButton(
-                            onClick = {
-                                val launchIntent = context.packageManager.getLaunchIntentForPackage(app.packageName)
-                                if (launchIntent != null) {
-                                    context.startActivity(launchIntent)
-                                } else {
-                                    Toast.makeText(context, context.getString(R.string.no_launcher_activity, app.appName), Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.PlayArrow,
-                                contentDescription = stringResource(R.string.content_desc_launch, app.appName),
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-
-                        // Per-game recording toggle button (hidden when Auto-Record All is enabled)
-                        if (!settings.autoRecordAll) {
-                            FilledTonalIconButton(
-                                onClick = {
-                                    if (isRecording) {
-                                        onSetRecordingPackage(app.packageName, false)
-                                    } else {
-                                        appToConfirmRecording = app
-                                    }
-                                },
-                                modifier = Modifier.size(38.dp),
-                                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = if (isRecording) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                    contentColor = if (isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                        Box {
+                            IconButton(
+                                onClick = { menuExpanded = true },
+                                modifier = Modifier.size(40.dp)
                             ) {
                                 Icon(
-                                    imageVector = if (isRecording) Icons.Default.RadioButtonChecked else Icons.Default.RadioButtonUnchecked,
-                                    contentDescription = if (isRecording) stringResource(R.string.content_desc_rec_enabled, app.appName) else stringResource(R.string.content_desc_rec_disabled, app.appName),
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = stringResource(R.string.common_more_options),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.app_menu_auto_start)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (isAutoStart) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
+                                            contentDescription = null,
+                                            tint = if (isAutoStart) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    },
+                                    onClick = {
+                                        onTogglePackage(app.packageName)
+                                        menuExpanded = false
+                                    }
+                                )
+                                if (!settings.autoRecordAll) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.app_menu_auto_record)) },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = if (isRecording) Icons.Default.RadioButtonChecked else Icons.Default.RadioButtonUnchecked,
+                                                contentDescription = null,
+                                                tint = if (isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        },
+                                        onClick = {
+                                            menuExpanded = false
+                                            if (isRecording) {
+                                                onSetRecordingPackage(app.packageName, false)
+                                            } else {
+                                                appToConfirmRecording = app
+                                            }
+                                        }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.app_menu_launch)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.PlayArrow,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    },
+                                    onClick = {
+                                        menuExpanded = false
+                                        val launchIntent = context.packageManager.getLaunchIntentForPackage(app.packageName)
+                                        if (launchIntent != null) {
+                                            context.startActivity(launchIntent)
+                                        } else {
+                                            Toast.makeText(context, context.getString(R.string.no_launcher_activity, app.appName), Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
                                 )
                             }
                         }
@@ -668,6 +742,67 @@ fun GamesScreen(
                 }
             }
             }
+        }
+    }
+}
+
+@Composable
+private fun AppIcon(
+    packageName: String,
+    contentDescription: String?,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val iconBitmap by produceState<ImageBitmap?>(
+        initialValue = appIconCache.get(packageName),
+        key1 = packageName
+    ) {
+        if (value == null) {
+            val loaded = withContext(Dispatchers.IO) {
+                try {
+                    val drawable = context.packageManager.getApplicationIcon(packageName)
+                    val bitmap = if (drawable is BitmapDrawable && drawable.bitmap != null) {
+                        drawable.bitmap
+                    } else {
+                        val sizePx = 96
+                        val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+                        val canvas = Canvas(bmp)
+                        drawable.setBounds(0, 0, sizePx, sizePx)
+                        drawable.draw(canvas)
+                        bmp
+                    }
+                    bitmap.asImageBitmap()
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            if (loaded != null) {
+                appIconCache.put(packageName, loaded)
+                value = loaded
+            }
+        }
+    }
+
+    if (iconBitmap != null) {
+        Image(
+            bitmap = iconBitmap!!,
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = modifier.clip(RoundedCornerShape(10.dp))
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Android,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp)
+            )
         }
     }
 }
@@ -726,11 +861,11 @@ fun AppCardSkeleton(brush: Brush) {
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Checkbox placeholder
+            // App icon placeholder
             Box(
                 modifier = Modifier
-                    .size(20.dp)
-                    .clip(RoundedCornerShape(5.dp))
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(10.dp))
                     .background(brush)
             )
             Spacer(Modifier.width(12.dp))
@@ -754,10 +889,10 @@ fun AppCardSkeleton(brush: Brush) {
                 )
             }
             Spacer(Modifier.width(12.dp))
-            // Launch/Record button placeholder
+            // Menu button placeholder
             Box(
                 modifier = Modifier
-                    .size(32.dp)
+                    .size(24.dp)
                     .clip(CircleShape)
                     .background(brush)
             )

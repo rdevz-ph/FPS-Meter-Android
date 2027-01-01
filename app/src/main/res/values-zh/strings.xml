@@ -49,7 +49,9 @@
     <string name="overlay_permission">悬浮窗权限</string>
     <string name="overlay_granted_desc">已授予 SYSTEM_ALERT_WINDOW —— 悬浮窗可显示在任意应用之上。</string>
     <string name="overlay_required_desc">要在游戏上显示帧率计数器，必须授予此权限。可通过 Shizuku（无需 root）或手动授予。</string>
+    <string name="overlay_required_desc_root">要在游戏上显示帧率计数器，必须授予此权限。可通过 Root 或手动授予。</string>
     <string name="overlay_via_shizuku">通过 Shizuku</string>
+    <string name="overlay_via_root">通过 Root</string>
     <!-- Overlay control card -->
     <string name="fps_overlay">帧率悬浮窗</string>
     <string name="start_overlay">启动悬浮窗</string>
@@ -115,7 +117,7 @@
     <string name="show_chip_name">显示芯片名称</string>
     <string name="show_chip_name_desc">在 RTSS 悬浮窗顶部显示处理器或 SoC 型号名称</string>
     <string name="show_chart_load_rings">独立 CPU/GPU 负载环形悬浮窗</string>
-    <string name="show_chart_load_rings_desc">以可独立拖动的圆形进度环显示 CPU 和 GPU 负载（关闭时将内联显示在图表下方）</string>
+    <string name="show_chart_load_rings_desc">以可独立拖动的圆形进度环显示 CPU 和 GPU 负载（关闭时将内联显示）</string>
     <string name="position_presets">位置预设</string>
     <string name="pos_top_left">左上</string>
     <string name="pos_top_center">顶部居中</string>
@@ -173,6 +175,7 @@
     <string name="github_report_issue_desc">提交错误报告或功能建议</string>
     <string name="privacy_policy">隐私政策</string>
     <string name="privacy_policy_desc">100% 离线运行，零数据收集</string>
+    <string name="privacy_policy_desc_github">离线优先，零数据收集（仅在检查更新时使用网络）</string>
     <string name="section_support">支持开发</string>
     <string name="support_body">如果你喜欢使用 FPS Meter，欢迎支持后续开发。</string>
     <string name="donate_support">捐赠 / 支持作者</string>
@@ -212,6 +215,7 @@
     <string name="accessibility_malfunctioning_title">无障碍服务已停止</string>
     <string name="accessibility_malfunctioning_desc">无障碍服务已被系统终止。强行停止应用后重新打开并启用即可恢复正常。</string>
     <string name="accessibility_malfunctioning_dialog_msg">Android 系统已停止 FPS Meter 无障碍服务。要解决此问题，我们需要在设置中重新启用无障碍服务。如果重新启用无障碍服务后自动启动悬浮窗仍无法工作，强行停止应用即可解决。\n\n解决步骤：\n1. 点击下方的“强行停止并重置”（或在应用信息中强行停止）。\n2. 重新打开 FPS Meter。\n3. 点击“通过 Shizuku”或“启用”即可正常开启。</string>
+    <string name="accessibility_malfunctioning_dialog_msg_root">Android 系统已停止 FPS Meter 无障碍服务。要解决此问题，我们需要在设置中重新启用无障碍服务。如果重新启用无障碍服务后自动启动悬浮窗仍无法工作，强行停止应用即可解决。\n\n解决步骤：\n1. 点击下方的“强行停止并重置”（或在应用信息中强行停止）。\n2. 重新打开 FPS Meter。\n3. 点击“通过 Root”或“启用”即可正常开启。</string>
     <string name="accessibility_force_stop_shizuku">强行停止并重置</string>
     <string name="accessibility_app_info">应用信息</string>
     <string name="accessibility_restart_shizuku">通过 Shizuku 重启</string>
@@ -219,11 +223,15 @@
     <string name="accessibility_starting">正在启动无障碍服务...</string>
     <string name="accessibility_restart_success">无障碍服务与自动启动已成功重启</string>
     <string name="accessibility_restart_failed">通过 Shizuku 重启服务失败</string>
+    <string name="accessibility_restart_failed_root">通过 Root 重启服务失败</string>
     <string name="accessibility_enable_success">无障碍服务已成功启用</string>
     <string name="accessibility_disable_success">无障碍服务已禁用并清除</string>
     <string name="accessibility_enable_failed">通过 Shizuku 启动无障碍服务失败</string>
+    <string name="accessibility_enable_failed_root">通过 Root 启动无障碍服务失败</string>
     <string name="enable_via_shizuku">通过 Shizuku 启用</string>
+    <string name="enable_via_root">通过 Root 启用</string>
     <string name="auto_start_restart_shizuku">通过 Shizuku 重启自动启动</string>
+    <string name="auto_start_restart_root">通过 Root 重启自动启动</string>
     <string name="open_accessibility_settings">打开设置</string>
     <string name="auto_start_target">在目标应用上自动启动</string>
     <string name="auto_start_target_desc">目标应用打开时自动启动悬浮窗，退出时停止。</string>
@@ -236,10 +244,15 @@
     <string name="filter_rec_all">记录（全部）</string>
     <string name="filter_rec">记录（%d）</string>
     <string name="target_apps">目标应用（%d）</string>
-    <string name="target_apps_hint_auto">复选框 = 自动启动</string>
-    <string name="target_apps_hint_rec">复选框 = 自动 • 圆点 = 记录</string>
+    <string name="target_apps_hint_auto">点击应用以配置自动启动或启动</string>
+    <string name="target_apps_hint_rec">点击应用以配置自动启动、自动记录或启动</string>
     <string name="no_apps_match">没有符合搜索或筛选条件的应用</string>
     <string name="badge_user">用户</string>
+    <string name="badge_auto">自动</string>
+    <string name="badge_rec">记录</string>
+    <string name="app_menu_auto_start">自动启动</string>
+    <string name="app_menu_auto_record">自动记录</string>
+    <string name="app_menu_launch">启动</string>
     <string name="no_launcher_activity">%s 没有可启动的入口</string>
     <string name="content_desc_launch">启动 %s</string>
     <string name="content_desc_rec_enabled">已为 %s 启用帧率记录</string>
@@ -363,6 +376,7 @@
     <string name="overlay_granted_recheck_failed">已通过 shell 授予，但重新检查失败</string>
     <string name="shell_command_failed">Shell 命令失败（退出码 %d）</string>
     <string name="shizuku_error">Shizuku 错误: %s</string>
+    <string name="root_error">Root 错误: %s</string>
     <!-- Debug build warning dialog -->
     <string name="debug_warning_title">检测到调试版本</string>
     <string name="debug_warning_desc">您当前运行的是 FPS Meter 的调试版本。调试版本仅用于开发和测试。</string>

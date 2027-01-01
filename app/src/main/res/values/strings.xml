@@ -57,7 +57,9 @@
     <string name="overlay_permission">Overlay Permission</string>
     <string name="overlay_granted_desc">SYSTEM_ALERT_WINDOW is granted — overlay can appear over any app.</string>
     <string name="overlay_required_desc">Required to show the FPS counter over games. Grant via Shizuku (no root needed) or manually.</string>
+    <string name="overlay_required_desc_root">Required to show the FPS counter over games. Grant via Root or manually.</string>
     <string name="overlay_via_shizuku">Via Shizuku</string>
+    <string name="overlay_via_root">Via Root</string>
 
     <!-- Overlay control card -->
     <string name="fps_overlay">FPS Overlay</string>
@@ -128,7 +130,7 @@
     <string name="show_chip_name">Show Chip Name</string>
     <string name="show_chip_name_desc">Display the processor or SoC model name at the top of the RTSS overlay</string>
     <string name="show_chart_load_rings">Separate CPU/GPU Load Overlay</string>
-    <string name="show_chart_load_rings_desc">Show CPU and GPU load as separate draggable circular gauges (when off, shown inline under the chart)</string>
+    <string name="show_chart_load_rings_desc">Show CPU and GPU load as separate draggable circular gauges (when off, shown inline)</string>
     <string name="position_presets">Position Presets</string>
     <string name="pos_top_left">Top Left</string>
     <string name="pos_top_center">Top Center</string>
@@ -191,6 +193,7 @@
     <string name="github_report_issue_desc">Submit bug reports or feature requests</string>
     <string name="privacy_policy">Privacy Policy</string>
     <string name="privacy_policy_desc">100% offline, zero data collection</string>
+    <string name="privacy_policy_desc_github">Offline-first, zero data collection (internet used only for update checks)</string>
     <string name="section_support">Support Development</string>
     <string name="support_body">If you enjoy using FPS Meter, consider supporting ongoing development.</string>
     <string name="donate_support">Donate / Support Creator</string>
@@ -236,6 +239,7 @@
     <string name="accessibility_malfunctioning_title">Accessibility Service Stopped</string>
     <string name="accessibility_malfunctioning_desc">The accessibility service was stopped by Android. Force stop the app, then re-open and re-enable to fix it.</string>
     <string name="accessibility_malfunctioning_dialog_msg">Android stopped the FPS Meter accessibility service. To fix this, we need to re-enable the accessibility service under settings. If auto-start overlay still does not work after re-enabling the accessibility service, force stopping the app can fix it.\n\nSteps:\n1. Tap \"Force Stop &amp; Reset\" below (or force stop in App Info).\n2. Re-open FPS Meter.\n3. Tap \"Via Shizuku\" or \"Enable\" to activate it cleanly.</string>
+    <string name="accessibility_malfunctioning_dialog_msg_root">Android stopped the FPS Meter accessibility service. To fix this, we need to re-enable the accessibility service under settings. If auto-start overlay still does not work after re-enabling the accessibility service, force stopping the app can fix it.\n\nSteps:\n1. Tap \"Force Stop &amp; Reset\" below (or force stop in App Info).\n2. Re-open FPS Meter.\n3. Tap \"Via Root\" or \"Enable\" to activate it cleanly.</string>
     <string name="accessibility_force_stop_shizuku">Force Stop &amp; Reset</string>
     <string name="accessibility_app_info">App Info</string>
     <string name="accessibility_restart_shizuku">Restart via Shizuku</string>
@@ -243,11 +247,15 @@
     <string name="accessibility_starting">Starting accessibility service...</string>
     <string name="accessibility_restart_success">Accessibility service and auto-start restarted successfully</string>
     <string name="accessibility_restart_failed">Failed to restart service via Shizuku</string>
+    <string name="accessibility_restart_failed_root">Failed to restart service via Root</string>
     <string name="accessibility_enable_success">Accessibility service enabled successfully</string>
     <string name="accessibility_disable_success">Accessibility service disabled and cleared</string>
     <string name="accessibility_enable_failed">Failed to start accessibility service via Shizuku</string>
+    <string name="accessibility_enable_failed_root">Failed to start accessibility service via Root</string>
     <string name="enable_via_shizuku">Via Shizuku</string>
+    <string name="enable_via_root">Via Root</string>
     <string name="auto_start_restart_shizuku">Restart Auto-Start via Shizuku</string>
+    <string name="auto_start_restart_root">Restart Auto-Start via Root</string>
     <string name="open_accessibility_settings">Open Settings</string>
     <string name="auto_start_target">Auto-Start on Target Apps</string>
     <string name="auto_start_target_desc">Automatically start overlay when target apps open, and stop when exited.</string>
@@ -260,10 +268,15 @@
     <string name="filter_rec_all">Rec (All)</string>
     <string name="filter_rec">Rec (%d)</string>
     <string name="target_apps">Target Apps (%d)</string>
-    <string name="target_apps_hint_auto">Checkbox = Auto-Start</string>
-    <string name="target_apps_hint_rec">Checkbox = Auto • Dot = Rec</string>
+    <string name="target_apps_hint_auto">Tap an app to configure Auto-Start or launch</string>
+    <string name="target_apps_hint_rec">Tap an app to configure Auto-Start, Auto-Record, or launch</string>
     <string name="no_apps_match">No apps match your search or filter</string>
     <string name="badge_user">User</string>
+    <string name="badge_auto">Auto</string>
+    <string name="badge_rec">Rec</string>
+    <string name="app_menu_auto_start">Auto Start</string>
+    <string name="app_menu_auto_record">Auto Record</string>
+    <string name="app_menu_launch">Launch</string>
     <string name="no_launcher_activity">No launcher activity for %s</string>
     <string name="content_desc_launch">Launch %s</string>
     <string name="content_desc_rec_enabled">FPS recording enabled for %s</string>
@@ -396,6 +409,7 @@
     <string name="overlay_granted_recheck_failed">Granted via shell, recheck failed</string>
     <string name="shell_command_failed">Shell command failed (exit %d)</string>
     <string name="shizuku_error">Shizuku error: %s</string>
+    <string name="root_error">Root error: %s</string>
 
     <!-- Debug build warning dialog -->
     <string name="debug_warning_title">Debug Build Detected</string>

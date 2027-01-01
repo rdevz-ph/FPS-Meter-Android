@@ -323,7 +323,7 @@ fun SetupWizardScreen(
                 primaryActionLabel = stringResource(R.string.open_accessibility_settings),
                 onPrimaryAction = { openOverlayPermissionSettings(context) },
                 secondaryActionLabel = if (privilegedReady && !overlayGranted) {
-                    stringResource(R.string.enable_via_shizuku)
+                    stringResource(if (isRootActive) R.string.enable_via_root else R.string.enable_via_shizuku)
                 } else null,
                 onSecondaryAction = if (privilegedReady && !overlayGranted) {
                     onGrantOverlayViaShizuku
@@ -387,10 +387,10 @@ fun SetupWizardScreen(
                         openAppBatterySettings(context)
                     }
                 },
-                secondaryActionLabel = if (shizukuGranted && !accessibilityEnabled) {
-                    stringResource(R.string.enable_via_shizuku)
+                secondaryActionLabel = if (privilegedReady && !accessibilityEnabled) {
+                    stringResource(if (isRootActive) R.string.enable_via_root else R.string.enable_via_shizuku)
                 } else null,
-                onSecondaryAction = if (shizukuGranted && !accessibilityEnabled) {
+                onSecondaryAction = if (privilegedReady && !accessibilityEnabled) {
                     onEnableAccessibilityViaShizuku
                 } else null
             )

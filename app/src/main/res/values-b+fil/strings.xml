@@ -49,7 +49,9 @@
     <string name="overlay_permission">Overlay Permission</string>
     <string name="overlay_granted_desc">Pinayagan na ang SYSTEM_ALERT_WINDOW — maaari nang lumabas ang overlay sa ibabaw ng kahit anong app.</string>
     <string name="overlay_required_desc">Kailangan ito para maipakita ang FPS counter sa ibabaw ng mga laro. Payagan gamit ang Shizuku (hindi kailangan ng root) o mano-mano.</string>
+    <string name="overlay_required_desc_root">Kailangan ito para maipakita ang FPS counter sa ibabaw ng mga laro. Payagan gamit ang Root o mano-mano.</string>
     <string name="overlay_via_shizuku">Gamit ang Shizuku</string>
+    <string name="overlay_via_root">Gamit ang Root</string>
     <!-- Overlay control card -->
     <string name="fps_overlay">FPS Overlay</string>
     <string name="start_overlay">SIMULAN ANG OVERLAY</string>
@@ -115,7 +117,7 @@
     <string name="show_chip_name">Ipakita ang Pangalan ng Chip</string>
     <string name="show_chip_name_desc">Ipakita ang modelo ng processor o SoC sa itaas ng RTSS overlay</string>
     <string name="show_chart_load_rings">Hiwalay na CPU/GPU Load Overlay</string>
-    <string name="show_chart_load_rings_desc">Ipakita ang CPU at GPU load bilang hiwalay na draggable circular gauges (kapag naka-off, ipapakita sa ibaba ng chart)</string>
+    <string name="show_chart_load_rings_desc">Ipakita ang CPU at GPU load bilang hiwalay na draggable circular gauges (kapag naka-off, ipapakita nang inline)</string>
     <string name="position_presets">Mga Preset ng Posisyon</string>
     <string name="pos_top_left">Itaas Kaliwa</string>
     <string name="pos_top_center">Itaas Gitna</string>
@@ -173,6 +175,7 @@
     <string name="github_report_issue_desc">Magpadala ng bug report o mungkahi ng feature</string>
     <string name="privacy_policy">Patakaran sa Privacy</string>
     <string name="privacy_policy_desc">100% offline, walang kinokolektang data</string>
+    <string name="privacy_policy_desc_github">Offline-first, walang kinokolektang data (internet ay para lang sa pag-check ng update)</string>
     <string name="section_support">Suportahan ang Development</string>
     <string name="support_body">Kung nakakatulong sa iyo ang FPS Meter, maaari mong suportahan ang patuloy na pag-develop nito.</string>
     <string name="donate_support">Mag-donate / Suportahan ang Gumawa</string>
@@ -212,6 +215,7 @@
     <string name="accessibility_malfunctioning_title">Huminto ang Accessibility Service</string>
     <string name="accessibility_malfunctioning_desc">Pinahinto ng Android ang accessibility service. I-force stop ang app, pagkatapos ay buksan at i-enable ulit para maayos.</string>
     <string name="accessibility_malfunctioning_dialog_msg">Pinahinto ng Android ang accessibility service ng FPS Meter. Para maayos ito, kailangang i-enable ulit ang accessibility service sa settings. Kung hindi pa rin gumana ang auto-start overlay pagkatapos i-enable ulit, makakatulong ang pag-force stop ng app.\n\nMga Hakbang:\n1. Pindutin ang \"Force Stop at I-reset\" sa ibaba (o i-force stop sa App Info).\n2. Buksan ulit ang FPS Meter.\n3. Pindutin ang \"Gamit ang Shizuku\" o \"I-enable\" para maayos na ma-activate ito.</string>
+    <string name="accessibility_malfunctioning_dialog_msg_root">Pinahinto ng Android ang accessibility service ng FPS Meter. Para maayos ito, kailangang i-enable ulit ang accessibility service sa settings. Kung hindi pa rin gumana ang auto-start overlay pagkatapos i-enable ulit, makakatulong ang pag-force stop ng app.\n\nMga Hakbang:\n1. Pindutin ang \"Force Stop at I-reset\" sa ibaba (o i-force stop sa App Info).\n2. Buksan ulit ang FPS Meter.\n3. Pindutin ang \"Gamit ang Root\" o \"I-enable\" para maayos na ma-activate ito.</string>
     <string name="accessibility_force_stop_shizuku">Force Stop at I-reset</string>
     <string name="accessibility_app_info">App Info</string>
     <string name="accessibility_restart_shizuku">I-restart gamit ang Shizuku</string>
@@ -219,11 +223,15 @@
     <string name="accessibility_starting">Sinisimulan ang accessibility service...</string>
     <string name="accessibility_restart_success">Matagumpay na na-restart ang accessibility service at auto-start</string>
     <string name="accessibility_restart_failed">Hindi na-restart ang serbisyo gamit ang Shizuku</string>
+    <string name="accessibility_restart_failed_root">Hindi na-restart ang serbisyo gamit ang Root</string>
     <string name="accessibility_enable_success">Matagumpay na na-enable ang accessibility service</string>
     <string name="accessibility_disable_success">Na-disable at na-clear na ang accessibility service</string>
     <string name="accessibility_enable_failed">Hindi masimulan ang accessibility service gamit ang Shizuku</string>
+    <string name="accessibility_enable_failed_root">Hindi masimulan ang accessibility service gamit ang Root</string>
     <string name="enable_via_shizuku">Gamit ang Shizuku</string>
+    <string name="enable_via_root">Gamit ang Root</string>
     <string name="auto_start_restart_shizuku">I-restart ang Auto-Start gamit ang Shizuku</string>
+    <string name="auto_start_restart_root">I-restart ang Auto-Start gamit ang Root</string>
     <string name="open_accessibility_settings">Buksan ang Settings</string>
     <string name="auto_start_target">Auto-Start sa Mga Napiling App</string>
     <string name="auto_start_target_desc">Awtomatikong buksan ang overlay kapag binuksan ang napiling app, at itigil kapag isinara ito.</string>
@@ -236,10 +244,15 @@
     <string name="filter_rec_all">Rec (Lahat)</string>
     <string name="filter_rec">Rec (%d)</string>
     <string name="target_apps">Mga Napiling App (%d)</string>
-    <string name="target_apps_hint_auto">Checkbox = Auto-Start</string>
-    <string name="target_apps_hint_rec">Checkbox = Auto • Tuldok = Rec</string>
+    <string name="target_apps_hint_auto">Pindutin ang app para i-set ang Auto-Start o buksan</string>
+    <string name="target_apps_hint_rec">Pindutin ang app para i-set ang Auto-Start, Auto-Record, o buksan</string>
     <string name="no_apps_match">Walang app na tumutugma sa hinahanap o filter mo</string>
     <string name="badge_user">User</string>
+    <string name="badge_auto">Auto</string>
+    <string name="badge_rec">Rec</string>
+    <string name="app_menu_auto_start">Auto Start</string>
+    <string name="app_menu_auto_record">Auto Record</string>
+    <string name="app_menu_launch">Buksan</string>
     <string name="no_launcher_activity">Walang launcher activity para sa %s</string>
     <string name="content_desc_launch">Buksan ang %s</string>
     <string name="content_desc_rec_enabled">Naka-enable ang pag-record ng FPS para sa %s</string>
@@ -363,6 +376,7 @@
     <string name="overlay_granted_recheck_failed">Pinayagan gamit ang shell, nabigo ang muling pagsuri</string>
     <string name="shell_command_failed">Nabigo ang shell command (exit %d)</string>
     <string name="shizuku_error">Error sa Shizuku: %s</string>
+    <string name="root_error">Error sa Root: %s</string>
     <!-- Debug build warning dialog -->
     <string name="debug_warning_title">Debug Build ang Gamit Mo</string>
     <string name="debug_warning_desc">Debug build ng FPS Meter ang gamit mo ngayon. Para lang sa development at testing ang mga debug build.</string>

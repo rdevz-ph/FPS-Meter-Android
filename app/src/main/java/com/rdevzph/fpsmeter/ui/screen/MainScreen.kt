@@ -676,6 +676,7 @@ fun MainScreen(
                 OverlayPermissionCard(
                     granted = overlayGranted,
                     shizukuReady = privilegedReady,
+                    useRoot = isOperatingWithRoot,
                     onGrantViaShizuku = { viewModel.grantOverlayViaShizuku(context) },
                     onOpenSettings = {
                         context.startActivity(
@@ -1177,7 +1178,10 @@ fun MainScreen(
                 },
                 text = {
                     Text(
-                        text = stringResource(R.string.accessibility_malfunctioning_dialog_msg),
+                        text = stringResource(
+                            if (settings.useRoot) R.string.accessibility_malfunctioning_dialog_msg_root
+                            else R.string.accessibility_malfunctioning_dialog_msg
+                        ),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 },
@@ -1186,7 +1190,7 @@ fun MainScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        if (shizukuGranted) {
+                        if (settings.useRoot || shizukuGranted) {
                             Button(
                                 onClick = {
                                     dismissedMalfunctionDialog = true
@@ -1528,6 +1532,7 @@ fun StatusChip(label: String, active: Boolean, modifier: Modifier = Modifier) {
 fun OverlayPermissionCard(
     granted: Boolean,
     shizukuReady: Boolean,
+    useRoot: Boolean = false,
     onGrantViaShizuku: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
@@ -1569,6 +1574,7 @@ fun OverlayPermissionCard(
             Spacer(Modifier.height(6.dp))
             Text(
                 if (granted) stringResource(R.string.overlay_granted_desc)
+                else if (useRoot) stringResource(R.string.overlay_required_desc_root)
                 else stringResource(R.string.overlay_required_desc),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1581,7 +1587,13 @@ fun OverlayPermissionCard(
                             onClick = onGrantViaShizuku,
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(10.dp)
-                        ) { Text(stringResource(R.string.overlay_via_shizuku)) }
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (useRoot) R.string.overlay_via_root else R.string.overlay_via_shizuku
+                                )
+                            )
+                        }
                     }
                     OutlinedButton(
                         onClick = onOpenSettings,
@@ -2629,7 +2641,33 @@ fun OverlaySettingsPanel(
                 }
             }
 
-            AnimatedVisibility(visible = settings.overlayStyle == OverlayStyle.CHART) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                ) {
+                    Text(stringResource(R.string.show_chart_load_rings), style = MaterialTheme.typography.labelMedium)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        stringResource(R.string.show_chart_load_rings_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = settings.showChartLoadRings,
+                    onCheckedChange = { onChange(settings.copy(showChartLoadRings = it)) },
+                    modifier = Modifier.scale(0.8f)
+                )
+            }
+
+            // Single-line overlay toggle (not applicable to Chart mode)
+            AnimatedVisibility(visible = settings.overlayStyle != OverlayStyle.CHART) {
                 Column {
                     Spacer(Modifier.height(10.dp))
                     Row(
@@ -2641,48 +2679,21 @@ fun OverlaySettingsPanel(
                                 .weight(1f)
                                 .padding(end = 8.dp)
                         ) {
-                            Text(stringResource(R.string.show_chart_load_rings), style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.single_line_overlay), style = MaterialTheme.typography.labelMedium)
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                stringResource(R.string.show_chart_load_rings_desc),
+                                stringResource(R.string.single_line_overlay_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Switch(
-                            checked = settings.showChartLoadRings,
-                            onCheckedChange = { onChange(settings.copy(showChartLoadRings = it)) },
+                            checked = settings.singleLineOverlay,
+                            onCheckedChange = { onChange(settings.copy(singleLineOverlay = it)) },
                             modifier = Modifier.scale(0.8f)
                         )
                     }
                 }
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            // Single-line overlay toggle
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 8.dp)
-                ) {
-                    Text(stringResource(R.string.single_line_overlay), style = MaterialTheme.typography.labelMedium)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        stringResource(R.string.single_line_overlay_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Switch(
-                    checked = settings.singleLineOverlay,
-                    onCheckedChange = { onChange(settings.copy(singleLineOverlay = it)) },
-                    modifier = Modifier.scale(0.8f)
-                )
             }
 
             Spacer(Modifier.height(10.dp))
@@ -2898,6 +2909,8 @@ fun OverlaySettingsPanel(
         val hasNpu = settings.showNpuTemp
         val hasCpuLoad = settings.showCpuLoad
         val hasGpuLoad = settings.showGpuLoad
+        val showInlineCpuLoad = hasCpuLoad && !settings.showChartLoadRings
+        val showInlineGpuLoad = hasGpuLoad && !settings.showChartLoadRings
         val hasCpuFreq = settings.showCpuFreq
         val hasSoc = settings.showSocTemp
         val hasBatt = settings.showTemp
@@ -2910,15 +2923,15 @@ fun OverlaySettingsPanel(
         val extraOverlayCount = (if (settings.showFps) 1 else 0) +
                 (if (hasApi) 1 else 0) +
                 (if (hasMs) 1 else 0) +
-                (if (hasCpu || hasCpuLoad || hasCpuFreq) 1 else 0) +
-                (if (hasGpu || hasGpuLoad) 1 else 0) +
+                (if (hasCpu || showInlineCpuLoad || hasCpuFreq) 1 else 0) +
+                (if (hasGpu || showInlineGpuLoad) 1 else 0) +
                 (if (hasNpu) 1 else 0) +
                 (if (hasSoc) 1 else 0) +
                 (if (hasBattBoth) 1 else ((if (hasBatt) 1 else 0) + (if (hasBattLevel) 1 else 0))) +
                 (if (hasBattPower) 1 else 0) +
                 (if (hasSwap) 1 else 0)
 
-        val hasThermals = hasCpu || hasGpu || hasNpu || hasCpuLoad || hasGpuLoad || hasCpuFreq || hasSoc || hasBatt || hasBattLevel || hasBattPower
+        val hasThermals = hasCpu || hasGpu || hasNpu || showInlineCpuLoad || showInlineGpuLoad || hasCpuFreq || hasSoc || hasBatt || hasBattLevel || hasBattPower
         val useNextLine = !settings.singleLineOverlay && ((extraOverlayCount > 3 && hasThermals) || (hasRam && hasThermals) || (hasSwap && hasThermals))
         val isMultiLine = !settings.singleLineOverlay && (useNextLine || hasRam || hasSwap)
         val isAfterburner = settings.overlayStyle == OverlayStyle.MSI_AFTERBURNER
@@ -2930,8 +2943,6 @@ fun OverlaySettingsPanel(
             val labelColor = Color(0xFF00E5FF)
 
             val chartExtraParts = mutableListOf<Pair<String, String>>()
-            val showInlineCpuLoad = hasCpuLoad && !settings.showChartLoadRings
-            val showInlineGpuLoad = hasGpuLoad && !settings.showChartLoadRings
             if (hasCpu || showInlineCpuLoad || hasCpuFreq) {
                 val parts = mutableListOf<String>()
                 if (hasCpu) parts.add("42.1°C")
@@ -3117,115 +3128,6 @@ fun OverlaySettingsPanel(
                         }
                     }
                 }
-
-                // Separate CPU/GPU Circular Progress Bar Overlay Preview
-                if (settings.showChartLoadRings && (hasCpuLoad || hasGpuLoad)) {
-                    Surface(
-                        color = Color(0xFF141820).copy(alpha = settings.backgroundAlpha),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (hasCpuLoad) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.size(38.dp)
-                                    ) {
-                                        Canvas(modifier = Modifier.fillMaxSize()) {
-                                            val stroke = 3.5.dp.toPx()
-                                            val inset = stroke / 2f
-                                            val arcSize = Size(size.width - stroke, size.height - stroke)
-                                            drawArc(
-                                                color = Color.White.copy(alpha = 0.22f),
-                                                startAngle = 0f,
-                                                sweepAngle = 360f,
-                                                useCenter = false,
-                                                topLeft = Offset(inset, inset),
-                                                size = arcSize,
-                                                style = Stroke(width = stroke, cap = StrokeCap.Round)
-                                            )
-                                            drawArc(
-                                                color = Color(0xFF00B0FF),
-                                                startAngle = -90f,
-                                                sweepAngle = 360f * 0.52f,
-                                                useCenter = false,
-                                                topLeft = Offset(inset, inset),
-                                                size = arcSize,
-                                                style = Stroke(width = stroke, cap = StrokeCap.Round)
-                                            )
-                                        }
-                                        Text(
-                                            text = "52%",
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                    }
-                                    if (settings.showCpuLabel) {
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = "CPU",
-                                            fontSize = 8.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF00B0FF)
-                                        )
-                                    }
-                                }
-                            }
-                            if (hasGpuLoad) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.size(38.dp)
-                                    ) {
-                                        Canvas(modifier = Modifier.fillMaxSize()) {
-                                            val stroke = 3.5.dp.toPx()
-                                            val inset = stroke / 2f
-                                            val arcSize = Size(size.width - stroke, size.height - stroke)
-                                            drawArc(
-                                                color = Color.White.copy(alpha = 0.22f),
-                                                startAngle = 0f,
-                                                sweepAngle = 360f,
-                                                useCenter = false,
-                                                topLeft = Offset(inset, inset),
-                                                size = arcSize,
-                                                style = Stroke(width = stroke, cap = StrokeCap.Round)
-                                            )
-                                            drawArc(
-                                                color = Color(0xFF00E676),
-                                                startAngle = -90f,
-                                                sweepAngle = 360f * 0.45f,
-                                                useCenter = false,
-                                                topLeft = Offset(inset, inset),
-                                                size = arcSize,
-                                                style = Stroke(width = stroke, cap = StrokeCap.Round)
-                                            )
-                                        }
-                                        Text(
-                                            text = "45%",
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
-                                    }
-                                    if (settings.showGpuLabel) {
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = "GPU",
-                                            fontSize = 8.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color(0xFF00E676)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
             }
         } else {
         // FPS preview chip
@@ -3306,15 +3208,15 @@ fun OverlaySettingsPanel(
                                 }
                             }
 
-                            // 2. GPU row (only if GPU temp or load enabled)
-                            if (hasGpu || hasGpuLoad) {
+                            // 2. GPU row (only if GPU temp or inline load enabled)
+                            if (hasGpu || showInlineGpuLoad) {
                                 newPreviewLine()
                                 val gpuCells = mutableListOf<Pair<String, Color>>()
                                 if (hasGpu) {
                                     val gpuTempStr = if (settings.singleLineOverlay) "38.5°C" else "38.5 °C"
                                     gpuCells.add(gpuTempStr to colorVal)
                                 }
-                                if (hasGpuLoad) {
+                                if (showInlineGpuLoad) {
                                     gpuCells.add("45%" to colorVal)
                                 }
                                 appendPreviewRow("GPU", colorGpu, gpuCells, showTag = settings.showGpuLabel)
@@ -3327,15 +3229,15 @@ fun OverlaySettingsPanel(
                                 appendPreviewRow("NPU", Color(0xFFC084FC), listOf(npuTempStr to colorVal), showTag = settings.showNpuLabel)
                             }
 
-                            // 3. CPU row (only if CPU temp, load, or frequency enabled)
-                            if (hasCpu || hasCpuLoad || hasCpuFreq) {
+                            // 3. CPU row (only if CPU temp, inline load, or frequency enabled)
+                            if (hasCpu || showInlineCpuLoad || hasCpuFreq) {
                                 newPreviewLine()
                                 val cpuCells = mutableListOf<Pair<String, Color>>()
                                 if (hasCpu) {
                                     val cpuTempStr = if (settings.singleLineOverlay) "42.1°C" else "42.1 °C"
                                     cpuCells.add(cpuTempStr to colorVal)
                                 }
-                                if (hasCpuLoad) {
+                                if (showInlineCpuLoad) {
                                     cpuCells.add("52%" to colorVal)
                                 }
                                 if (hasCpuFreq) {
@@ -3480,18 +3382,18 @@ fun OverlaySettingsPanel(
                                 }
 
                                 val tagSpace = if (settings.singleLineOverlay) "\u00A0" else " "
-                                if (hasCpu || hasCpuLoad || hasCpuFreq) {
+                                if (hasCpu || showInlineCpuLoad || hasCpuFreq) {
                                     val cpuParts = mutableListOf<String>()
                                     if (hasCpu) cpuParts.add("42.1°C")
-                                    if (hasCpuLoad) cpuParts.add("52%")
+                                    if (showInlineCpuLoad) cpuParts.add("52%")
                                     if (hasCpuFreq) cpuParts.add("1800MHz")
                                     val cpuDisplay = cpuParts.joinToString(tagSpace)
                                     appendThermal("CPU", cpuDisplay, settings.showCpuLabel)
                                 }
-                                if (hasGpu || hasGpuLoad) {
+                                if (hasGpu || showInlineGpuLoad) {
                                     val gpuDisplay = when {
-                                        hasGpu && hasGpuLoad -> "38.5°C${tagSpace}45%"
-                                        hasGpuLoad -> "45%"
+                                        hasGpu && showInlineGpuLoad -> "38.5°C${tagSpace}45%"
+                                        showInlineGpuLoad -> "45%"
                                         else -> "38.5°C"
                                     }
                                     appendThermal("GPU", gpuDisplay, settings.showGpuLabel)
@@ -3608,6 +3510,116 @@ fun OverlaySettingsPanel(
                 )
             }
         }
+        }
+
+        // Separate CPU/GPU Circular Progress Bar Overlay Preview (available for all overlay styles)
+        if (settings.showChartLoadRings && (hasCpuLoad || hasGpuLoad)) {
+            Spacer(Modifier.height(8.dp))
+            Surface(
+                color = Color(0xFF141820).copy(alpha = settings.backgroundAlpha),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (hasCpuLoad) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val stroke = 3.5.dp.toPx()
+                                    val inset = stroke / 2f
+                                    val arcSize = Size(size.width - stroke, size.height - stroke)
+                                    drawArc(
+                                        color = Color.White.copy(alpha = 0.22f),
+                                        startAngle = 0f,
+                                        sweepAngle = 360f,
+                                        useCenter = false,
+                                        topLeft = Offset(inset, inset),
+                                        size = arcSize,
+                                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                                    )
+                                    drawArc(
+                                        color = Color(0xFF00B0FF),
+                                        startAngle = -90f,
+                                        sweepAngle = 360f * 0.52f,
+                                        useCenter = false,
+                                        topLeft = Offset(inset, inset),
+                                        size = arcSize,
+                                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                                    )
+                                }
+                                Text(
+                                    text = "52%",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                            if (settings.showCpuLabel) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = "CPU",
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF00B0FF)
+                                )
+                            }
+                        }
+                    }
+                    if (hasGpuLoad) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val stroke = 3.5.dp.toPx()
+                                    val inset = stroke / 2f
+                                    val arcSize = Size(size.width - stroke, size.height - stroke)
+                                    drawArc(
+                                        color = Color.White.copy(alpha = 0.22f),
+                                        startAngle = 0f,
+                                        sweepAngle = 360f,
+                                        useCenter = false,
+                                        topLeft = Offset(inset, inset),
+                                        size = arcSize,
+                                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                                    )
+                                    drawArc(
+                                        color = Color(0xFF00E676),
+                                        startAngle = -90f,
+                                        sweepAngle = 360f * 0.45f,
+                                        useCenter = false,
+                                        topLeft = Offset(inset, inset),
+                                        size = arcSize,
+                                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                                    )
+                                }
+                                Text(
+                                    text = "45%",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                            if (settings.showGpuLabel) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = "GPU",
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF00E676)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.height(16.dp))

@@ -547,7 +547,13 @@ fun SettingsScreen(
                     SettingsActionRow(
                         icon = Icons.Default.Security,
                         title = stringResource(R.string.privacy_policy),
-                        subtitle = stringResource(R.string.privacy_policy_desc),
+                        subtitle = stringResource(
+                            if (com.rdevzph.fpsmeter.BuildConfig.ENABLE_UPDATER) {
+                                R.string.privacy_policy_desc_github
+                            } else {
+                                R.string.privacy_policy_desc
+                            }
+                        ),
                         onClick = { openBrowser(context, PRIVACY_POLICY_URL) }
                     )
                 }
