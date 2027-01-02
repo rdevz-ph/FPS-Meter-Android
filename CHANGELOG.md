@@ -4,6 +4,15 @@ All stable releases for the FPS Meter project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v5.0] - 2027-01-02
+
+### Changed
+- Revamped the Target Apps list in the Games tab with app icons on every card, Auto and Rec status badges, and a cleaner per-app menu (Auto Start, Auto Record, and Launch) instead of inline checkboxes and buttons.
+- Made the Separate CPU/GPU Load Overlay toggle available for all overlay styles (Default, RTSS, and Chart) with live preview support.
+- Minor UI improvements and fixes.
+
+---
+
 ## [v4.9] - 2026-12-30
 
 ### Added

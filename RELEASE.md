@@ -1,16 +1,12 @@
-# FPS Meter Android v4.9
+# FPS Meter Android v5.0
 
 ### What's Changed
-- Added a new Chart overlay style (Overlay Settings > Style > Chart) with a live rolling FPS history graph, optional hardware metrics below the chart, and a separate draggable circular CPU/GPU load overlay (with a toggle to show CPU/GPU load inline under the chart instead).
-- Added Filipino language support in Settings > App Language with full app translations. Want to see your own language supported? Contribute translations on [Crowdin](https://crowdin.com/project/fps-meter-android).
+- Revamped the Target Apps list in the Games tab with app icons on every card, Auto and Rec status badges, and a cleaner per-app menu (Auto Start, Auto Record, and Launch) instead of inline checkboxes and buttons.
+- Made the Separate CPU/GPU Load Overlay toggle available for all overlay styles (Default, RTSS, and Chart) with live preview support.
+- Minor UI improvements and fixes.
 
 ### Known Issues
 - None. You tell me :)
-
-### Release Highlights
-| Overlay Style Setting | Default Style | MSI Afterburner Style (RTSS) | Chart & Circular CPU/GPU Load |
-|:---------------------:|:-------------:|:----------------------------:|:-----------------------------:|
-| ![Overlay Style Setting](https://raw.githubusercontent.com/rdevz-ph/FPS-Meter-Android/main/screenshots/overlay-styles/overlay-style-selector.png) | ![Default Overlay Style](https://raw.githubusercontent.com/rdevz-ph/FPS-Meter-Android/main/screenshots/overlay-styles/style-default.png) | ![MSI Afterburner Style (RTSS)](https://raw.githubusercontent.com/rdevz-ph/FPS-Meter-Android/main/screenshots/overlay-styles/style-rtss.png) | ![Chart Overlay Style](https://raw.githubusercontent.com/rdevz-ph/FPS-Meter-Android/main/screenshots/overlay-styles/style-chart.png) |
 
 For the complete release history, see [CHANGELOG.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/CHANGELOG.md). For known Android system behaviors and limitations, see [KNOWN_ISSUES_AND_LIMITATIONS.md](https://github.com/rdevz-ph/FPS-Meter-Android/blob/main/KNOWN_ISSUES_AND_LIMITATIONS.md).
 

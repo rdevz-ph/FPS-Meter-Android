@@ -1,5 +1,10 @@
 // External changelogs data source (preserves index.html cleanliness and file:// offline support)
-window.CHANGELOGS_TEXT = `## Version 4.9 | Latest Release | December 30, 2026
+window.CHANGELOGS_TEXT = `## Version 5.0 | Latest Release | January 2, 2027
+- Revamped the Target Apps list in the Games tab with app icons on every card, Auto and Rec status badges, and a cleaner per-app menu (Auto Start, Auto Record, and Launch) instead of inline checkboxes and buttons.
+- Made the Separate CPU/GPU Load Overlay toggle available for all overlay styles (Default, RTSS, and Chart) with live preview support.
+- Minor UI improvements and fixes.
+
+## Version 4.9 | December 30, 2026
 - Added a new Chart overlay style (Overlay Settings > Style > Chart) with a live rolling FPS history graph, optional hardware metrics below the chart, and a separate draggable circular CPU/GPU load overlay (with a toggle to show CPU/GPU load inline instead).
 - Added Filipino language support in Settings > App Language with full app translations. Want to see your own language supported? Contribute translations on [Crowdin](https://crowdin.com/project/fps-meter-android).
 

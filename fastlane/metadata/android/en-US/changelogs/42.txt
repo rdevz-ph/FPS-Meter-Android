@@ -1,0 +1,3 @@
+- Revamped the Target Apps list in the Games tab with app icons, Auto/Rec badges, and a per-app menu (Auto Start, Auto Record, Launch).
+- Made the Separate CPU/GPU Load Overlay available for all overlay styles (Default, RTSS, and Chart) with live preview support.
+- Minor UI improvements and fixes.
